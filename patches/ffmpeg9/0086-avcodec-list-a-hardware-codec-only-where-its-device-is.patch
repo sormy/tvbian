@@ -9,20 +9,21 @@ got h264_v4l2m2m on a kernel without a V4L2 decoder.
 
 av_codec_iterate(), and the lookups by id and by name over it, leave out a
 codec this machine cannot run: v4l2m2m where no video node lists its format,
-rkmpp where there is no /dev/mpp_service.
+rkmpp where there is no /dev/mpp_service. A codec not found is looked for
+again, at most once a second: a program may start before the driver.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- libavcodec/allcodecs.c      |  8 +++--
- libavcodec/codec_internal.h |  6 ++++
- libavcodec/rkmpp_soc.h      |  7 ++++
- libavcodec/rkmppdec.c       |  1 +
- libavcodec/rkmppenc.c       |  1 +
- libavcodec/v4l2_m2m.c       | 85 +++++++++++++++++++++++++++++++++++++++++++++
- libavcodec/v4l2_m2m.h       |  6 ++++
- libavcodec/v4l2_m2m_dec.c   |  1 +
- libavcodec/v4l2_m2m_enc.c   |  1 +
- 9 files changed, 113 insertions(+), 3 deletions(-)
+ libavcodec/allcodecs.c      |    8 ++--
+ libavcodec/codec_internal.h |    6 +++
+ libavcodec/rkmpp_soc.h      |    7 +++
+ libavcodec/rkmppdec.c       |    1 
+ libavcodec/rkmppenc.c       |    1 
+ libavcodec/v4l2_m2m.c       |   98 +++++++++++++++++++++++++++++++++++++++++++
+ libavcodec/v4l2_m2m.h       |    6 +++
+ libavcodec/v4l2_m2m_dec.c   |    1 
+ libavcodec/v4l2_m2m_enc.c   |    1 
+ 9 files changed, 126 insertions(+), 3 deletions(-)
 
 diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
 index 498d4ad..8c7204b 100644
@@ -111,30 +112,34 @@ index 8cf3950..6848f0f 100644
      };
  
 diff --git a/libavcodec/v4l2_m2m.c b/libavcodec/v4l2_m2m.c
-index 9ce45e1..d07674e 100644
+index 9ce45e1..4f1a0f6 100644
 --- a/libavcodec/v4l2_m2m.c
 +++ b/libavcodec/v4l2_m2m.c
-@@ -32,6 +32,7 @@
+@@ -32,6 +32,8 @@
  #include "libavutil/pixdesc.h"
  #include "libavutil/imgutils.h"
  #include "libavutil/pixfmt.h"
 +#include "libavutil/thread.h"
++#include "libavutil/time.h"
  #include "libavutil/refstruct.h"
  #include "decode.h"
  #include "v4l2_context.h"
-@@ -369,6 +370,90 @@ av_cold int ff_v4l2_m2m_codec_end(V4L2m2mPriv *priv)
+@@ -369,6 +371,102 @@ av_cold int ff_v4l2_m2m_codec_end(V4L2m2mPriv *priv)
      return 0;
  }
  
-+/* the codecs the machine's video nodes run, read once: a program walks the
-+ * codec list hundreds of times */
++/* a program walks the codec list hundreds of times, and a video node may come
++ * after the first */
++#define M2M_PROBE_INTERVAL_US 1000000
++
 +typedef struct CodecSet {
 +    enum AVCodecID ids[32];
 +    int nb;
 +} CodecSet;
 +
 +static CodecSet m2m_decoders, m2m_encoders;
-+static AVOnce m2m_probed = AV_ONCE_INIT;
++static AVMutex m2m_lock = AV_MUTEX_INITIALIZER;
++static int64_t m2m_next_probe;
 +
 +static int codec_set_has(const CodecSet *set, enum AVCodecID id)
 +{
@@ -205,9 +210,18 @@ index 9ce45e1..d07674e 100644
 +
 +int ff_v4l2_m2m_is_available(const FFCodec *codec)
 +{
-+    ff_thread_once(&m2m_probed, v4l2_probe_codecs);
-+    return codec_set_has(av_codec_is_decoder(&codec->p) ? &m2m_decoders : &m2m_encoders,
-+                         codec->p.id);
++    const CodecSet *set = av_codec_is_decoder(&codec->p) ? &m2m_decoders : &m2m_encoders;
++    int found;
++
++    ff_mutex_lock(&m2m_lock);
++    found = codec_set_has(set, codec->p.id);
++    if (!found && av_gettime_relative() >= m2m_next_probe) {
++        v4l2_probe_codecs();
++        m2m_next_probe = av_gettime_relative() + M2M_PROBE_INTERVAL_US;
++        found = codec_set_has(set, codec->p.id);
++    }
++    ff_mutex_unlock(&m2m_lock);
++    return found;
 +}
 +
  av_cold int ff_v4l2_m2m_codec_init(V4L2m2mPriv *priv)

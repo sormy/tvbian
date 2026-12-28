@@ -3844,3 +3844,8 @@ PRIME" on, direct to plane; a 14 s 1080p30 clip.
 - Listed with `0086`: `rkmpp` alone on the 3518D and the M2 Plus, `v4l2m2m` alone on the M20, and on
   the H313 `mjpeg` to decode, `h264` and `mjpeg` to encode. H.264, HEVC and VP9 decode bit-exact on
   the 3518D, the M2 Plus and the M20. Firefox's own V4L2 path on the M20 was not run.
+- Probed once a process was wrong too, and shipped in `+tvb4`: a program that looks before the
+  driver has made its video node never gets a `v4l2m2m` codec. Reproduced on the H313 in a private
+  `/dev`; the same for a node whose permission comes late. A codec not found is now looked for
+  again, at most once a second: both cases find theirs 1.2 s later, and `-codecs` takes as long as
+  before.
