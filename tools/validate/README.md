@@ -69,7 +69,8 @@ python3 tools/validate/video.py compare <before>.json <after>.json
 engine's hwaccel stopping the run. `vaapi` runs the same matrix through the box's `tvb-va-driver`,
 `--suite decode,encode`: the package installed, and `vainfo` among its clients. `--only` takes a
 regex over `<codec>-<size>`, `--suite` any of
-`decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,resize,beside,fields,readback,hdr,range`:
+`decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,resize,beside,fields,readback,hdr,range,listed`:
+`listed` reads which hardware codecs FFmpeg lists: only the engine's own, and every encoder it has;
 `input` codes the test picture from each source layout FFmpeg hands a V4L2 encoder, against that
 picture through the same layout; `profile` encodes H.264 as Constrained Baseline, Main and High,
 each read back in the profile asked, a lower one a decoder of it plays not offered; `rate` asks an

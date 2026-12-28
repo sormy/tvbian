@@ -102,4 +102,5 @@ differently. They ship as the `ffmpeg` shadow, Debian's packages at a version ab
 | `0083`              | mem2mem decoders keep the picture's visible size at a resolution change, not the coded one                                   | ours      |
 | `0084`              | mem2mem drains end only when no size change is pending; one met in or just before the drain starts CAPTURE again             | ours      |
 | `0085`              | mem2mem decoders take the picture's size from the format their buffers are allocated by, when it differs from the probed one | ours      |
+| `0086`              | a hardware codec listed only where the box has its device: Kodi takes the first one                                          | ours      |
 | `9999`              | the series' code on 7.1's internals: refstruct, hwaccel and filter types, decoder fields                                     | ours      |

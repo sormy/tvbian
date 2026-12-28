@@ -102,3 +102,4 @@ ffmpeg9/0082-avcodec-v4l2_m2m_dec-queue-packets-while-the-input-queue-is-full.pa
 ffmpeg9/0083-avcodec-v4l2_context-keep-the-visible-size-at-a-resolution-change.patch
 ffmpeg9/0084-avcodec-v4l2_context-a-drain-ends-only-when-no-source-change-is-pending.patch
 ffmpeg9/0085-avcodec-v4l2_context-size-the-capture-context-from-the-format-it-allocates.patch
+ffmpeg9/0086-avcodec-list-a-hardware-codec-only-where-its-device-is.patch

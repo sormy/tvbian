@@ -93,6 +93,7 @@ Debian's FFmpeg: `./build.sh package packages/media/ffmpeg9`.
 | `0083`              | mem2mem decoders keep the picture's visible size at a resolution change, not the coded one                                   | ours      |
 | `0084`              | mem2mem drains end only when no size change is pending; one met in or just before the drain starts CAPTURE again             | ours      |
 | `0085`              | mem2mem decoders take the picture's size from the format their buffers are allocated by, when it differs from the probed one | ours      |
+| `0086`              | a hardware codec listed only where the box has its device: Kodi takes the first one                                          | ours      |
 
 `0001`, `0002` and `0014` are LibreELEC's `packages/multimedia/ffmpeg/patches/v4l2-request` and
 `vf-deinterlace-v4l2m2m` at LibreELEC.tv `96d9f0f`: Jonas Karlman's request-API series, posted to

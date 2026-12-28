@@ -587,6 +587,9 @@ HARDWARE_ONLY = ["-nosw_fallback"]
 # FFmpeg's v4l2request device with CAPTURE buffers the CPU caches, for a reader on the CPU
 CACHED_DEVICE = ["-init_hw_device", "v4l2request=v:,cacheable=1", "-hwaccel_device", "v"]
 
+# a hardware codec in FFmpeg's -decoders or -encoders: its name, its wrapper
+HARDWARE_CODEC = r"(?m)^ \S{6} (\w+_(rkmpp|v4l2m2m)) "
+
 # engine: decoder input options per codec (None: not offered), how frames come out, encoders
 ENGINES = {
     "sunxi": {
@@ -678,7 +681,7 @@ ENGINES = {
         "download": "",
         # 10-bit comes out as 8-bit NV12: checked by frames decoded
         "count_only": {"hevc10", "hevc10hdr", "vp9p2"},
-        "fallback": r"Could not find a valid device|can't configure decoder",
+        "fallback": r"Could not find a valid device|can't configure decoder|Unknown decoder",
         # the driver's own word for a stream it aborts as past the hardware, which FFmpeg sees as
         # an error alone
         "refusal": r"past the decoder",
@@ -2529,6 +2532,31 @@ def missing_hwaccel(ff, opts):
     return None if wanted in sh([ff, "-hide_banner", "-hwaccels"])[1].split() else wanted
 
 
+def listed_verdict(engine: str, decoders: str, encoders: str) -> dict[str, str | list[str]]:
+    """A program takes the first hardware codec FFmpeg lists: only this engine's may be there, and
+    every encoder it has."""
+    listed = {
+        kind: re.findall(HARDWARE_CODEC, text)
+        for kind, text in (("decoders", decoders), ("encoders", encoders))
+    }
+    ours = "rkmpp" if engine == "rkmpp" else "v4l2m2m"
+    foreign = sorted({n for names in listed.values() for n, wrapper in names if wrapper != ours})
+    found = {n for n, _ in listed["encoders"]}
+    missing = sorted(set(ENGINES[engine]["encoders"].values()) - found)
+    return {
+        "decoders": sorted(n for n, _ in listed["decoders"]),
+        "foreign": foreign,
+        "missing": missing,
+        "verdict": "broken" if foreign or missing else "pass",
+    }
+
+
+def listed_case(ff, engine):
+    return listed_verdict(
+        engine, *(sh([ff, "-hide_banner", f"-{kind}"])[1] for kind in ("decoders", "encoders"))
+    )
+
+
 def cmd_box(args):
     global BOX_DIR
     BOX_DIR = args.dir
@@ -2796,6 +2824,9 @@ def cmd_box(args):
             start("rate", "h264")(mode)
             r = rate_case(ff, args.engine, eng["encoders"]["h264"], mode)
             emit(dict(r, suite="rate", codec="h264", size=mode))
+    if "listed" in args.suite and args.engine != "vaapi":  # its codecs are libva's
+        start("listed", "all")("codecs")
+        emit(dict(listed_case(ff, args.engine), suite="listed", codec="all", size="codecs"))
     if "refusal" in args.suite:
         if "mpeg4_device" in eng:
             start("refusal", "mpeg4")("vop-zero-resolution")
@@ -3241,7 +3272,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,resize,beside,fields,readback,hdr,range"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,resize,beside,fields,readback,hdr,range,listed"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(

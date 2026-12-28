@@ -3819,3 +3819,28 @@ driver without its rule that keeps H.264 linear, `chromium-gles2` with patch 20,
   38, the same two; linear too.
 - `desktop.py`: 81 pass; once mpv's 1080p window left its plane while another window over it was
   read. Not again in 128 such readings, half with each pair.
+
+## 2026-12-28: trixie's Kodi decoded H.264 in software
+
+From [issue 14](https://github.com/sormy/tvbian/issues/14). 6.1.172, `kodi` 2:21.2+dfsg-4 in an
+overlay of the box's own root, GBM, a forced HDMI output, "Allow hardware acceleration with DRM
+PRIME" on, direct to plane; a 14 s 1080p30 clip.
+
+- FFmpeg listed `h264_v4l2m2m` before `h264_rkmpp` on every box. Kodi opens the first one, and goes
+  to software when it fails: here there is no `/dev/video*`.
+- Software pictures come from the 16 MB `reserved` heap: over 400 `DMA_HEAP_IOCTL_ALLOC` failures,
+  no video plane lit.
+- A fixed order would only move the fault: Amlogic has `v4l2m2m` alone, and `rkmpp` came first there
+  for HEVC and VP9. FFmpeg's `0086` lists a codec only where its device is.
+
+  | `libavcodec` | Clip  | Kodi's decoder              | `rkvdec` interrupts of 420 |
+  | ------------ | ----- | --------------------------- | -------------------------- |
+  | before       | H.264 | `h264_v4l2m2m`, then `h264` | 0                          |
+  | with `0086`  | H.264 | `h264_rkmpp`                | 420                        |
+  | with `0086`  | HEVC  | `hevc_rkmpp`                | 420                        |
+
+- The first try probed `/dev` at each codec: `ffmpeg -codecs` took 4.7 s on the M2 Plus and 9.7 s on
+  the M20, against 0.2 s. Probed once a process, 0.4 and 0.5 s; a decode starts 10 ms later.
+- Listed with `0086`: `rkmpp` alone on the 3518D and the M2 Plus, `v4l2m2m` alone on the M20, and on
+  the H313 `mjpeg` to decode, `h264` and `mjpeg` to encode. H.264, HEVC and VP9 decode bit-exact on
+  the 3518D, the M2 Plus and the M20. Firefox's own V4L2 path on the M20 was not run.

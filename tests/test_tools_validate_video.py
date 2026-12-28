@@ -147,6 +147,22 @@ class HwaccelTest(unittest.TestCase):
                     self.assertEqual(video.missing_hwaccel("ffmpeg", opts), missing)
 
 
+class ListedTest(unittest.TestCase):
+    def test_only_the_engine_s_codecs_and_all_its_encoders(self) -> None:
+        line = " V..... {}         a codec\n".format
+        mpp = "".join(map(line, video.ENGINES["rkmpp"]["encoders"].values()))
+        native = line("h264")
+        for decoders, encoders, foreign, missing in (
+            (native + line("h264_rkmpp"), mpp, [], []),
+            (native + line("h264_v4l2m2m"), mpp, ["h264_v4l2m2m"], []),
+            (native, "", [], ["h264_rkmpp", "hevc_rkmpp", "mjpeg_rkmpp"]),
+        ):
+            with self.subTest(foreign=foreign, missing=missing):
+                r = video.listed_verdict("rkmpp", decoders, encoders)
+                self.assertEqual((r["foreign"], r["missing"]), (foreign, missing))
+                self.assertEqual(r["verdict"], "broken" if foreign or missing else "pass")
+
+
 class ResumeTest(unittest.TestCase):
     def test_a_resumed_run_skips_every_codec_a_case_hung_in(self) -> None:
         after = ["decode:h264", "corrupt:h264i:dense", "encode:hevc"]

@@ -19,7 +19,8 @@ decoding to DRM PRIME frames scaled to the screen and compressed where the plane
 ## Why our own
 
 - trixie ships `kodi` 21.2 on Debian's FFmpeg 7.1, which our shadow carries `patches/ffmpeg/` onto;
-  whether 21.2 drives its hardware decoders is not tested. sid has 21.3; no Kodi 22 is packaged.
+  21.2 decodes H.264 and HEVC through `rkmpp` onto the plane on the 3518D ✅ 2026-12-28, by
+  `patches/ffmpeg/0086`; Amlogic ❓. sid has 21.3; no Kodi 22 is packaged.
 - Kodi 22.0rc1 (`22.0rc1-Piers`) pins FFmpeg 9.0.2, the release `patches/ffmpeg9/` sits on.
 - GBM draws on KMS and reads input through libinput: no X11 or Wayland libraries. Debian's 21.2
   pulls 251 packages, 568 MiB; ours, with Mesa without LLVM, 🟡 200–250 MiB.
@@ -51,10 +52,11 @@ cmake <kodi> -DCORE_PLATFORM_NAME=gbm -DAPP_RENDER_SYSTEM=gles \
 
 - **`0005`:** `-capture_max_width`, `-capture_max_height` and `-afbc` as decoder options to
   `*_v4l2m2m` and `*_rkmpp`, in `avcodec_open2`.
-- **`0006`:** `FindDecoder` takes the first decoder with a `DRM_PRIME` hw config. The native `h264`
-  and `hevc` carry `v4l2request`, ahead of `*_v4l2m2m` and `*_rkmpp`, and our device creation never
-  fails: on Amlogic and Rockchip 🟡 the hwaccel fails at init and Kodi decodes in software. The
-  decoder the box has, picked.
+- **`0006`:** `FindDecoder` takes the first decoder with a `DRM_PRIME` hw config. FFmpeg's `0086`
+  hides those the box has no device for, which leaves the native ones. The native `h264` and `hevc`
+  carry `v4l2request`, ahead of `*_v4l2m2m` and `*_rkmpp`, and our device creation never fails: on
+  Amlogic and Rockchip 🟡 the hwaccel fails at init and Kodi decodes in software. The decoder the
+  box has, picked.
 - Kodi switches the display mode at playback when "Adjust display refresh rate" is on: a mode larger
   than the GUI's leaves `0004`'s bound stale.
 - **HDR on an SDR screen, RK3528:** an HDR10 or HDR Vivid film on the video plane through next2's PQ

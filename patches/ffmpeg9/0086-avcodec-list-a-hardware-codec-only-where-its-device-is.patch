@@ -1,0 +1,263 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 28 Dec 2026 18:00:00 -0500
+Subject: [PATCH] avcodec: list a hardware codec only where its device is
+
+A build for several SoCs carries both the v4l2m2m and the rkmpp codecs, and
+a player that takes the first hardware decoder of the list, as Kodi does,
+got h264_v4l2m2m on a kernel without a V4L2 decoder.
+
+av_codec_iterate(), and the lookups by id and by name over it, leave out a
+codec this machine cannot run: v4l2m2m where no video node lists its format,
+rkmpp where there is no /dev/mpp_service.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ libavcodec/allcodecs.c      |  8 +++--
+ libavcodec/codec_internal.h |  6 ++++
+ libavcodec/rkmpp_soc.h      |  7 ++++
+ libavcodec/rkmppdec.c       |  1 +
+ libavcodec/rkmppenc.c       |  1 +
+ libavcodec/v4l2_m2m.c       | 85 +++++++++++++++++++++++++++++++++++++++++++++
+ libavcodec/v4l2_m2m.h       |  6 ++++
+ libavcodec/v4l2_m2m_dec.c   |  1 +
+ libavcodec/v4l2_m2m_enc.c   |  1 +
+ 9 files changed, 113 insertions(+), 3 deletions(-)
+
+diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
+index 498d4ad..8c7204b 100644
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -949,10 +949,12 @@ const FFCodec * codec_list[] = {
+ const AVCodec *av_codec_iterate(void **opaque)
+ {
+     uintptr_t i = (uintptr_t)*opaque;
+-    const FFCodec *c = codec_list[i];
++    const FFCodec *c;
+ 
+-    if (c) {
+-        *opaque = (void*)(i + 1);
++    while ((c = codec_list[i++])) {
++        if (c->is_available && !c->is_available(c))
++            continue;
++        *opaque = (void*)i;
+         return &c->p;
+     }
+     return NULL;
+diff --git a/libavcodec/codec_internal.h b/libavcodec/codec_internal.h
+index 95e2e98..0a54c3c 100644
+--- a/libavcodec/codec_internal.h
++++ b/libavcodec/codec_internal.h
+@@ -302,6 +302,12 @@ typedef struct FFCodec {
+             const enum AVSampleFormat *sample_fmts;
+         };
+     };
++
++    /**
++     * Whether this machine has the hardware the codec runs on. If absent, the
++     * codec is always listed.
++     */
++    int (*is_available)(const struct FFCodec *codec);
+ } FFCodec;
+ 
+ static av_always_inline const FFCodec *ffcodec(const AVCodec *codec)
+diff --git a/libavcodec/rkmpp_soc.h b/libavcodec/rkmpp_soc.h
+index 539a2ac..1cca351 100644
+--- a/libavcodec/rkmpp_soc.h
++++ b/libavcodec/rkmpp_soc.h
+@@ -21,8 +21,10 @@
+ 
+ #include <stdio.h>
+ #include <string.h>
++#include <unistd.h>
+ 
+ #include "libavutil/macros.h"
++#include "codec_internal.h"
+ 
+ /* the machine's device tree names the RK3528 family: its limits were measured there */
+ static inline int ff_rkmpp_is_rk3528(void)
+@@ -44,4 +46,9 @@ static inline int ff_rkmpp_is_rk3528(void)
+     return 0;
+ }
+ 
++static inline int ff_rkmpp_is_available(const FFCodec *codec)
++{
++    return !access("/dev/mpp_service", R_OK | W_OK);
++}
++
+ #endif /* AVCODEC_RKMPP_SOC_H */
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 6822897..a198e9b 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -885,6 +885,7 @@ static const AVOption rkmpp_options[] = {
+         .hw_configs     = rkmpp_hw_configs, \
+         .bsfs           = BSFS, \
+         .p.wrapper_name = "rkmpp", \
++        .is_available   = ff_rkmpp_is_available, \
+         .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP | FF_CODEC_CAP_NOT_INIT_THREADSAFE, \
+     };
+ 
+diff --git a/libavcodec/rkmppenc.c b/libavcodec/rkmppenc.c
+index 8cf3950..6848f0f 100644
+--- a/libavcodec/rkmppenc.c
++++ b/libavcodec/rkmppenc.c
+@@ -638,6 +638,7 @@ static const AVClass rkmpp_enc_class = {
+         .p.priv_class   = &rkmpp_enc_class, \
+         .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP, \
+         .p.wrapper_name = "rkmpp", \
++        .is_available   = ff_rkmpp_is_available, \
+         .hw_configs     = rkmpp_hw_configs, \
+     };
+ 
+diff --git a/libavcodec/v4l2_m2m.c b/libavcodec/v4l2_m2m.c
+index 9ce45e1..d07674e 100644
+--- a/libavcodec/v4l2_m2m.c
++++ b/libavcodec/v4l2_m2m.c
+@@ -32,6 +32,7 @@
+ #include "libavutil/pixdesc.h"
+ #include "libavutil/imgutils.h"
+ #include "libavutil/pixfmt.h"
++#include "libavutil/thread.h"
+ #include "libavutil/refstruct.h"
+ #include "decode.h"
+ #include "v4l2_context.h"
+@@ -369,6 +370,90 @@ av_cold int ff_v4l2_m2m_codec_end(V4L2m2mPriv *priv)
+     return 0;
+ }
+ 
++/* the codecs the machine's video nodes run, read once: a program walks the
++ * codec list hundreds of times */
++typedef struct CodecSet {
++    enum AVCodecID ids[32];
++    int nb;
++} CodecSet;
++
++static CodecSet m2m_decoders, m2m_encoders;
++static AVOnce m2m_probed = AV_ONCE_INIT;
++
++static int codec_set_has(const CodecSet *set, enum AVCodecID id)
++{
++    for (int i = 0; i < set->nb; i++)
++        if (set->ids[i] == id)
++            return 1;
++    return 0;
++}
++
++/* add the queue's coded formats to the set; returns whether it has raw ones */
++static int v4l2_queue_codecs(int fd, enum v4l2_buf_type type, CodecSet *set)
++{
++    struct v4l2_fmtdesc fdesc = { .type = type };
++    int raw = 0;
++
++    for (; !ioctl(fd, VIDIOC_ENUM_FMT, &fdesc); fdesc.index++) {
++        enum AVCodecID id = ff_v4l2_format_v4l2_to_avcodec(fdesc.pixelformat);
++
++        if (id == AV_CODEC_ID_RAWVIDEO)
++            raw = 1;
++        else if (id != AV_CODEC_ID_NONE && !codec_set_has(set, id) &&
++                 set->nb < FF_ARRAY_ELEMS(set->ids))
++            set->ids[set->nb++] = id;
++    }
++    return raw;
++}
++
++static void v4l2_device_codecs(int fd)
++{
++    struct v4l2_capability cap;
++    int mplane, takes_pictures;
++
++    if (ioctl(fd, VIDIOC_QUERYCAP, &cap) < 0)
++        return;
++    mplane = v4l2_mplane_video(&cap);
++    if (!mplane && !v4l2_splane_video(&cap))
++        return;
++    takes_pictures = v4l2_queue_codecs(fd, mplane ? V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE :
++                                                    V4L2_BUF_TYPE_VIDEO_OUTPUT, &m2m_decoders);
++    /* a camera captures coded video too */
++    if (takes_pictures)
++        v4l2_queue_codecs(fd, mplane ? V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE :
++                                       V4L2_BUF_TYPE_VIDEO_CAPTURE, &m2m_encoders);
++}
++
++static void v4l2_probe_codecs(void)
++{
++    struct dirent *entry;
++    DIR *dirp = opendir("/dev");
++
++    if (!dirp)
++        return;
++    while ((entry = readdir(dirp))) {
++        char devname[PATH_MAX];
++        int fd;
++
++        if (strncmp(entry->d_name, "video", 5))
++            continue;
++        snprintf(devname, sizeof(devname), "/dev/%s", entry->d_name);
++        fd = open(devname, O_RDWR | O_NONBLOCK, 0);
++        if (fd < 0)
++            continue;
++        v4l2_device_codecs(fd);
++        close(fd);
++    }
++    closedir(dirp);
++}
++
++int ff_v4l2_m2m_is_available(const FFCodec *codec)
++{
++    ff_thread_once(&m2m_probed, v4l2_probe_codecs);
++    return codec_set_has(av_codec_is_decoder(&codec->p) ? &m2m_decoders : &m2m_encoders,
++                         codec->p.id);
++}
++
+ av_cold int ff_v4l2_m2m_codec_init(V4L2m2mPriv *priv)
+ {
+     int ret = AVERROR(EINVAL);
+diff --git a/libavcodec/v4l2_m2m.h b/libavcodec/v4l2_m2m.h
+index bddb04f..dfb3045 100644
+--- a/libavcodec/v4l2_m2m.h
++++ b/libavcodec/v4l2_m2m.h
+@@ -29,6 +29,7 @@
+ #include <linux/videodev2.h>
+ 
+ #include "libavcodec/avcodec.h"
++#include "libavcodec/codec_internal.h"
+ #include "libavutil/fifo.h"
+ #include "libavutil/pixfmt.h"
+ #include "v4l2_context.h"
+@@ -140,6 +141,11 @@ int ff_v4l2_m2m_create_context(V4L2m2mPriv *priv, V4L2m2mContext **s);
+ void ff_v4l2_m2m_drop_packets(V4L2m2mContext *s);
+ 
+ 
++/**
++ * Whether a video node decodes, or encodes, the codec's format.
++ */
++int ff_v4l2_m2m_is_available(const FFCodec *codec);
++
+ /**
+  * Probes the video nodes looking for the required codec capabilities.
+  *
+diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
+index 9b1af76..6429a6f 100644
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -498,6 +498,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
+         .p.id           = CODEC , \
+         .priv_data_size = sizeof(V4L2m2mPriv), \
+         .p.priv_class   = &v4l2_m2m_ ## NAME ## _dec_class, \
++        .is_available   = ff_v4l2_m2m_is_available, \
+         .init           = v4l2_decode_init, \
+         FF_CODEC_RECEIVE_FRAME_CB(v4l2_receive_frame), \
+         .close          = v4l2_decode_close, \
+diff --git a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
+index a7c3ae6..353a8c2 100644
+--- a/libavcodec/v4l2_m2m_enc.c
++++ b/libavcodec/v4l2_m2m_enc.c
+@@ -554,6 +554,7 @@ static const FFCodecDefault v4l2_m2m_defaults[] = {
+         .p.id           = CODEC , \
+         .priv_data_size = sizeof(V4L2m2mPriv), \
+         .p.priv_class   = &v4l2_m2m_ ## NAME ##_enc_class, \
++        .is_available   = ff_v4l2_m2m_is_available, \
+         .init           = v4l2_encode_init, \
+         FF_CODEC_RECEIVE_PACKET_CB(v4l2_receive_packet), \
+         .close          = v4l2_encode_close, \
