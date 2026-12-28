@@ -58,6 +58,7 @@ tested and broken · ➖ not on this board. Nothing is inherited from the siblin
 | HDMI audio                 |  ✅   | music played through `plughw:0,0`, 48 kHz S16_LE stereo — heard on the TV        |
 | HDMI-CEC                   |  ✅   | phys addr 3.0.0.0 from EDID, claimed LA 8 (Playback 2), transmitted to the TV    |
 | HDMI 4K60                  |  ✅   | native `3840x2160p60` full-screen — needs the `esmart_lb_mode` graft, see dtb.md |
+| two 4K ARGB planes, 4K60   |  ✅   | one panned: 600 flips in 600 refreshes, no extra VOP interrupts (6.1.172)        |
 | HDMI hotplug               |  ✅   | unplug/replug re-detects, same mode restored, no blank screen                    |
 | Video playback to screen   |  ✅   | 1080p H.264 and 4K HEVC on screen, hardware decode — rates in the numbers table  |
 | GPU                        |  ✅   | Mali-450 under `lima`, GLES 2.0 — `kmscube` and glmark2 both render at 4K        |

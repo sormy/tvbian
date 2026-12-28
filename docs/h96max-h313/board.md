@@ -91,6 +91,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | writeback formats         | ✅  | ✅  | all 15 listed; YCbCr BT.709 at 1080p               |
 | writeback rate            | ✅  | ✅  | each frame: 59.7 and 59.8 a second at 1080p60      |
 | planes at once            | ✅  | ✅  | 3 planes in one commit                             |
+| two 4K ARGB planes, 4K60  | 🟡  | ❓  | 600 flips in 600 refreshes; underruns not counted  |
 | HDMI rating               | ✅  | ✅  | 4K60 and 1080p120 sustained                        |
 | HDR signalling            | ✅  | ✅  | PQ, HLG, HDR10+ InfoFrames                         |
 | CEC                       | ❓  | ✅  | 6.18 reads no address                              |
