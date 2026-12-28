@@ -1880,3 +1880,18 @@ buffer is now a byte a pixel, 4 MiB at least; a picture past that is told as a d
 - Wrong turn: 4 buffers on the M20 to save that. No rate drops (4K60 HEVC 77 pictures a second, VP9
   70, 1080p H.264 109, encoders 43 and 46), but GStreamer decodes `h264-refs` wrong, 29.4 dB, where
   8 are exact. Its suite with 4: 14 fail, the other 13 as on 2026-12-25.
+
+## 2026-12-28: black pictures at a size change on MPP
+
+`video.py --engine vaapi --suite resize`, 101 sizes of 4 H.264 pictures, gave all 404 on the M2 Plus
+(6.1.172), 12 to 54 of them wrong a play. By `h264_rkmpp` alone they are right.
+
+- Each wrong picture is black, luma 16, its memory never decoded into. Most are the last before a
+  change, some the one or two ahead of it.
+- FFmpeg closes the context at a change with up to three pictures still in MPP. `mpp_sync` ends the
+  stream to drain it, took pictures until the one asked for came, then reset MPP: the later ones
+  were lost. It now takes them until MPP says the stream has ended.
+- Ten plays each by turns, the driver as a file: before, 10 of 10 with black pictures; now 10 of 10
+  exact, 3.2 s a play both ways.
+- The suite, installed on that box: 126 pass, `damage.mpeg2` fails as filed. Its own switch clips
+  have three sizes and never showed the fault.

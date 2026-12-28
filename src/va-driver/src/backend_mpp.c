@@ -899,8 +899,9 @@ static int mpp_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
     mpp_packet_deinit(&end);
     set_wait(d, OUTPUT_TIMEOUT_MS);
     d->ended = false;
-    /* a frame wait that brings nothing: MPP holds no more */
-    for (int taken = 0; ret >= 0 && !got && !d->ended && taken < MAX_TAKES; taken++)
+    /* the wanted picture and those after it, which the reset would drop; a frame wait that brings
+     * nothing: MPP holds no more */
+    for (int taken = 0; ret >= 0 && !d->ended && taken < MAX_TAKES; taken++)
         if ((ret = take_frame(drv, d, id, &got)) == 0)
             break;
     d->mpi->reset(d->ctx);
