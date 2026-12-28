@@ -38,6 +38,7 @@ class ClipsTest(unittest.TestCase):
             mock.patch.object(video, "CORPUS", self.corpus),
             mock.patch.object(video, "CODECS", codecs),
             mock.patch.object(video, "CONFORMANCE", conformance or {}),
+            mock.patch.object(video, "make_resize_clip", return_value=1),
             mock.patch.object(video, "sh", self.ffmpeg),
             mock.patch("builtins.print"),
         ):
