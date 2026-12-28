@@ -501,6 +501,9 @@ medium, low.
 
 ## Findings
 
+- **The S905L3's planes have no `alpha` property**, nor "pixel blend mode": `type`, `IN_FORMATS` and
+  `zpos` alone, where Rockchip's and the H313's planes have both (the M20, `modetest`, 6.18.71,
+  2026-12-28). Whether its OSD can blend by one value for the whole plane is not looked up.
 - **meson-vdec's COMPOSE says the working format, not the picture, below the driver's floor**: a
   48x48 MJPEG's source change announces 256x144 at start, the JPEG header's size is parsed per
   packet but used to refuse only, and COMPOSE returns the session's width (`vdec_g_selection`,
