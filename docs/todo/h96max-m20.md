@@ -22,6 +22,10 @@ medium, low.
 
 ### Low
 
+- [ ] **Wi-Fi comes back by itself after it loses the access point**: seen once, 6.18.71, idle, on
+      2026-12-27: disconnected with `reason=4`, then no scan found any network for two hours, until
+      a power cycle; no kernel line. A radio that hears nothing is not reset by anything. Next: the
+      loss forced on demand, the access point gone and back, and what the chip answers to a scan.
 - [ ] **A hang nothing recovers**: `cap-sdio-irq` on the MT7668's host (as the factory caps ask)
       hangs the box at boot, and neither the soft and hard lockup detectors nor `tvb-base`'s trial
       guard reset it; pstore stays empty (2026-12-19, its worklog). The tree ships without it; the

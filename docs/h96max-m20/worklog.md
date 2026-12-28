@@ -4579,3 +4579,21 @@ visit34.log).
 - The box's v4l2m2m encoders take NV12 only: a source without `format=nv12` is refused by the device
   scan as "Could not find a valid device" — which cost the first visit34 attempt its whole run. The
   suite's clips (h264-baseline.mp4, hevc-main.mp4, speed-vp9.webm) decode clean for the side loops.
+
+## 2026-12-27 — off the network for two hours: Wi-Fi, not a hang
+
+- 6.18.71 entered by kexec, idle since 18:15 EST. At 18:28:24 NetworkManager restarted DHCP, a
+  second later wpa_supplicant disconnected (`reason=4 locally_generated=1`), then `ssid-not-found`;
+  scans found no network again. No kernel line of mt76 or the MMC host. The journal runs to 20:26,
+  the minute before the power cycle: the box never hung. Joined again at once after it.
+- Decoder modules had been swapped in and out all day; the Wi-Fi driver's patches are the released
+  kernel's. Cause unknown.
+
+## 2026-12-27 — the release's smoke test
+
+- The published desktop (labwc 0.8.3-1, Mesa `+tvb4`) from a scratch folder, 6.18.71 with the
+  release's tree by kexec. FFmpeg, 91 pictures of three 4K60 films against software's: the published
+  kernel and FFmpeg 34 VP9 pictures wrong, H.264 and HEVC right; the new kernel none, with the
+  published FFmpeg and with the new. Decoded a second: H.264 29 to 34, HEVC 65 to 72, VP9 82 and 83.
+- mpv through `v4l2m2m-copy` on a 4K screen as before, colours right. `dmabuf-wayland` shows nothing
+  without the VA driver, old set or new.

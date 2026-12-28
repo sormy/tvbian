@@ -467,6 +467,11 @@ again from `main`.
 | VA suite, driver `c74c77da`, pass and fail | 124, 1                           | 124, 1                                     | open      | open             |
 | Boot by U-Boot                             | ✅                               | ✅                                         | ✅        | ✅ by the marker |
 
+- What ships with the `Held:` lines in place, 2026-12-27: the new kernels, trees, FFmpeg, libdrm and
+  mpv under the published Mesa and Debian's labwc, on the HK1, the H313 and the M20: 4K60 films in
+  H.264, HEVC and VP9 right and no slower than the published set; the H313 decodes them nearly twice
+  as fast (HEVC 38 to 69 a second). The packages build in a clean clone and pass the guard. The
+  owner took this in place of `extended` on the H313 and the M20.
 - The failures of `browser.py` and `desktop.py` were read one by one: the tests' own faults, or
   filed. 64 of the H313's were there before, 20 are 10-bit cases run for the first time. The 3518D's
   one in `desktop.py` is `swayidle`, stopped by the test's own set-up. In the VA suite the one
