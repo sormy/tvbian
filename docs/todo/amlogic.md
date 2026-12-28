@@ -9,6 +9,12 @@ medium, low.
 
 ### High
 
+- [ ] **VP9 on the M20 keeps the last picture before a size change**: of the 404 pictures of a clip
+      of 100 changes, 4 pictures a size, 10 to 50 are missing in each of 43 plays, every one the
+      last before a change; none is wrong (6.18.71, two trial modules, 2026-12-28). meson-vdec's VP9
+      sends the change's event before that picture and never marks a LAST buffer, as
+      `dev-decoder.rst` asks; FFmpeg stops CAPTURE at the event. Next: VP9 as `codec_hevc` does it,
+      the old picture out, the event, then an empty LAST; the same clip 40 plays.
 - [ ] **meson-vdec's VP9 loses references mid-play**: YouTube's 4K60 page in Chromium on the M20
       shows a destroyed picture, 15 "couldn't find VP9 ref" lines a boot, at `cma=640M` and 768M
       (6.18.71 with `0091`, 2026-12-23): smeared blocks and a sharp vertical edge at about 52 % of
@@ -495,6 +501,12 @@ medium, low.
 
 ## Findings
 
+- **meson-vdec's COMPOSE says the working format, not the picture, below the driver's floor**: a
+  48x48 MJPEG's source change announces 256x144 at start, the JPEG header's size is parsed per
+  packet but used to refuse only, and COMPOSE returns the session's width (`vdec_g_selection`,
+  `codec_mjpeg_start`, the 256x144 floor of `vdec_try_fmt_common`) — by the interface it should say
+  48x48 (the M20, 6.18.71, 2026-12-28). Our FFmpeg takes the visible size on a change only, so no
+  shipped client meets it; a raw client following the interface gets the wrong rectangle.
 - **GStreamer decodes `h264-refs` wrong with 4 coded buffers in the VA driver** (`OUTPUT_BUFFERS`),
   29.4 dB, the same at each run; with the 8 we ship it is exact, and FFmpeg is exact with 4 too (the
   M20, 6.18.71, 2026-12-27). A count should cost speed, not pictures: the cause is unknown.

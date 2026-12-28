@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 27 Dec 2026 23:55:00 -0500
+Subject: [PATCH] avcodec/v4l2_m2m: a drain ends only when no source change
+ is pending
+
+A 100-change clip lost 16 of its 404 pictures to every drain: a change met
+just before it leaves CAPTURE off after its reinit, so the pictures behind
+the change never come out and the drain ends the stream at once.
+
+While draining, an empty buffer ends the old resolution as when not draining,
+the event is taken, and the stream ends only if no source change came; a
+change's reinit starts CAPTURE again, so the pictures behind come out and the
+drain ends on the driver's own EOS. The end marker starts CAPTURE before the
+STOP that ends the input, since the driver drops a STOP unless both queues
+stream, and a start that fails for good sets draining, so the next call ends
+the stream instead of asking for the start again.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ libavcodec/v4l2_context.c | 20 +++++++++++++-------
+ libavcodec/v4l2_m2m_dec.c | 15 +++++++++++++--
+ 2 files changed, 26 insertions(+), 9 deletions(-)
+
+diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
+index 4d775eb..67fbaca 100644
+--- a/libavcodec/v4l2_context.c
++++ b/libavcodec/v4l2_context.c
+@@ -212,7 +212,8 @@ static int v4l2_handle_event(V4L2Context *ctx)
+ 
+     ret = ioctl(s->fd, VIDIOC_DQEVENT, &evt);
+     if (ret < 0) {
+-        av_log(logger(ctx), AV_LOG_ERROR, "%s VIDIOC_DQEVENT\n", ctx->name);
++        if (errno != ENOENT)
++            av_log(logger(ctx), AV_LOG_ERROR, "%s VIDIOC_DQEVENT\n", ctx->name);
+         return 0;
+     }
+ 
+@@ -238,7 +239,7 @@ static int v4l2_handle_event(V4L2Context *ctx)
+         v4l2_take_visible_size(&s->capture);
+     } else {
+         v4l2_start_decode(ctx);
+-        return 0;
++        return 1;
+     }
+ 
+     if (s->avctx)
+@@ -416,8 +417,7 @@ dequeue:
+         ret = ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_DQBUF, &buf);
+         if (ret) {
+             /* past a LAST buffer that ended the old resolution */
+-            if (errno == EPIPE && !ctx_to_m2mctx(ctx)->draining &&
+-                v4l2_handle_event_or_abort(ctx))
++            if (errno == EPIPE && v4l2_handle_event_or_abort(ctx))
+                 return NULL;
+             if (errno != EAGAIN) {
+                 ctx->done = 1;
+@@ -433,11 +433,17 @@ dequeue:
+                             buf.m.planes[0].bytesused : buf.bytesused;
+             if (ctx_to_m2mctx(ctx)->draining) {
+                 if (bytesused == 0) {
+-                    ctx->done = 1;
++                    ctx->buffers[buf.index].status = V4L2BUF_AVAILABLE;
++                    if (v4l2_handle_event(ctx) <= 0)
++                        ctx->done = 1;
+                     return NULL;
+                 }
+-                if (buf.flags & V4L2_BUF_FLAG_LAST)
+-                    ctx->done = 1;
++                if (buf.flags & V4L2_BUF_FLAG_LAST) {
++                    /* The picture goes out; the stream ends only if no event waits. */
++                    pfd.revents = 0;
++                    if (!(poll(&pfd, 1, 0) > 0 && (pfd.revents & POLLPRI)))
++                        ctx->done = 1;
++                }
+             } else if (buf.flags & V4L2_BUF_FLAG_LAST && bytesused == 0) {
+                 /* an empty buffer ends the old resolution */
+                 ctx->buffers[buf.index].status = V4L2BUF_AVAILABLE;
+diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
+index 9074acc..4364c8c 100644
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -284,6 +284,15 @@
+             goto dequeue;
+     }
+ 
++    /* the end marker's STOP is dropped while CAPTURE is off: start it first */
++    if (!s->buf_pkt.size && !s->draining && output->streamon) {
++        ret = v4l2_try_start(avctx);
++        if (ret) {
++            s->draining = 1;
++            return ret;
++        }
++    }
++
+     ret = ff_v4l2_context_enqueue_packet(output, &s->buf_pkt);
+     if (ret == AVERROR(EIO))
+         s->failed = 1;
+@@ -327,9 +336,11 @@
+         }
+         if (ret != AVERROR(EAGAIN) || !draining)
+             return ret;
+-        /* a resolution change met while draining reinits the context, which forgets the drain
+-         * the decoder still ends; a flush ends, never asks for more input */
+         s->draining = 1;
++        /* the reinit of a change met in the drain left CAPTURE off */
++        ret = v4l2_try_start(avctx);
++        if (ret)
++            return ret;
+         if (tries == V4L2_DRAIN_RETRIES)
+             return AVERROR_EOF;
+     }

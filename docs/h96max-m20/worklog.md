@@ -4649,3 +4649,123 @@ visit34.log).
 - Wrong turns: 79 of the first 80 plays never ran, FFmpeg without `-y` refusing to overwrite the
   first one's output, which was then compared 80 times. An exit code of 0 hid failed plays until
   each line on stderr counted as a failure.
+
+## 2026-12-28 — FFmpeg's faults at a size change
+
+Five faults of the FFmpeg side, each fixed in the patch that carries its cause; both FFmpeg trees,
+the series re-applied over the folds. The two driver drafts are _a job cancelled at a source change
+is put aside_, the stop draft, and _the H.264 source change hands out every old picture, then an
+empty LAST_, the last-picture draft.
+
+- The race, counted on today's package (patches through `0084`), 20 changes plays each:
+
+  | Module             | Plays ended in `capture buffer[N] initialization (Invalid argument)` |
+  | ------------------ | -------------------------------------------------------------------- |
+  | stop draft         | 2 of 20                                                              |
+  | last-picture draft | 3 of 20                                                              |
+
+  The last-picture draft is not the cause. In the prediction run — the debug module, vb2 debug and
+  the v4l2 qbuf/dqbuf events — the wrong state was at QBUF, not QUERYBUF:
+  `vb2_core_qbuf: invalid buffer state queued` in all three failures, each right after the filter
+  thread's stray QBUF and the decoder's own of the generation (play 7: the stray of index 1 at
+  10019.063574, invalid at .065573), and each failure's FFmpeg error names the stray's index. The
+  two thread ids are the decoder's and ffmpeg's filter thread, which returns the frames a player
+  holds. Each stray comes right after the new REQBUFS, 14 to 72 ms after the old buffers were
+  orphaned (`vb2_core_reqbufs: memory in use, orphaning buffers`, 50 to 59 times a play): the filter
+  thread read the queue as on before the STREAMOFF, then hung on the queue's lock through the whole
+  reinit, and its QBUF landed on the queue that had replaced it. Under the race, by the code: the
+  free's refcount drop can precede the release's held-check, which leaves the buffer array to be
+  freed under a free that has yet to read it.
+
+- The proof loop: the switch clip, 150 plays, the last-picture draft and today's package: 150 of 150
+  whole, 0 stalls. The stalls the earlier loop saw were the missing packet-queueing patch (`0082`).
+- The drain's 16: the changes clip gave 388 of 404 in all 40 plays, both drafts — the loss is
+  module-independent. One play traced (debug log, strace's ioctls): the drain's STOP goes out once,
+  at its start; the change met in the drain ends with its empty buffer, the reinit sets the new
+  format, and after that reinit CAPTURE never starts again — no REQBUFS, no STREAMON, no further
+  DQBUF — so the drain's next dequeue meets a stopped, empty context and ends the stream at EOF, the
+  pictures behind the change never coming out. 16 in the fast plays, 4 when the play is slowed:
+  however many packets wait in OUTPUT when the drain begins. The drain now starts CAPTURE again
+  after such a reinit. The restart does not always get its turn: a change met just BEFORE the drain
+  — the dequeue takes it with draining 0 and goes to the top, the input's end sets draining at the
+  empty packet, `if (!s->draining) v4l2_try_start()` is skipped, and the drain's dequeue ends for
+  want of buffers — leaves the stream 16 short in about 2% of the locked package's plays (3 of some
+  120, no stderr, no kernel line) and in 23 of 195 plays of the 3-size clip. The proof is the debug
+  package's drain-end line: those plays ended with `streamon=0 buffers=(nil) draining=1`, the last
+  handle_event the change just before the drain and no start after it. The fix is folded into
+  `0084`: the end marker starts CAPTURE first while the stream is on, before the STOP that ends the
+  input — the driver drops a STOP unless both queues stream, dev-decoder.rst making it a defined
+  no-op and the client's duty to have both streaming. A start after the dropped STOP left the driver
+  decoding as if more were coming: the bar's seventh changes play hung there, and the logging shim
+  proved it — the hung play's log holds the one STOP with CAPTURE off, 24 whole plays hold none, and
+  200 plays on the fixed package hold none. A start that fails for good sets draining with the
+  error, so the stream ends instead of asking for the start again.
+- The clamp taken for the picture: MJPEG 48x48, three pictures, came out 256x144 with both size
+  patches and 48x48 with the installed FFmpeg. The driver clamps a stream smaller than its working
+  format and announces the clamp as an event in which nothing changed; the compose rectangle is the
+  working format, not the picture. The visible size is taken for a change only now. The upper-left
+  48x48 of the 256x144 pictures is the installed FFmpeg's 48x48 pictures, md5 for md5.
+- The segfault, told by the two cores and the debug package: a clip whose demuxer probe ends on
+  another size than the first segment's opens the decoder with the probed one in the context — both
+  clips probe 960x540, their first segment is 640x360. At the start G_FMT is asked twice:
+  try_start's reads the size the init's S_FMT set (the probed one, coded 960x544), and the one
+  ff_v4l2_context_init asks before REQBUFS can read the driver's format after it has parsed the
+  first header — the buffers, their lines and their length the new size, while the context keeps the
+  probed 960x540. Four pictures go out stamped 960x540 on 640x368 buffers — the debug package's
+  ERROR hand-off lines name them, and the cores' frame is that frame (width 960, linesize 640, plane
+  353280, buffer index 0) — and swscale reads rows past the 368 at linesize 640 until it runs off
+  the mapping's end. The race is at the start, before any held frame: the lock is cleared of it —
+  the proof's pkg7 was spared by its own code, whose `0083` took the visible size at every event,
+  unchanged ones too, so its first event put the stamp right before the pictures went out; the
+  restructured `0083` takes it only at a change, and the installed package has none. Two plays of
+  195 died this way; clean plays share the same head — the first announcement's reinit lands before
+  the pictures do. The crop filter is innocent of the stamp: the input link, the crop's configured
+  and computed sizes and the input filter's last received frame all say 960x540 — the context
+  stamped it. The fix (`0085`): both start G_FMT calls go through one function that reads the format
+  into a copy, stores it on every success, and takes the size, the sample aspect ratio and the
+  visible rectangle with it only when the capture resolution changed — an unchanged driver's compose
+  can be its working format, and the 48x48 JPEG needs that kept out.
+- The package's bar (`pkg8g`, both module drafts, 2026-12-28): changes 100 plays whole on the stop
+  draft; changes3 100 and HEVC 20 whole on each draft; VP9 lost pictures in all 40 plays, 354 to 378
+  of 404, and every missing pts ≡ 3 mod 4 — the last picture of a segment, the one before the change
+  — on both drafts and on every package, filed under High in `docs/todo/amlogic.md`. The switch
+  clip: 29 of 40 whole on the stop draft, the 11 losing one picture at the change, 89 of 90; 40 of
+  40 whole on the last-picture draft — the installed module's 5 whole switch plays prove nothing at
+  that rate. The one-picture and empty files rc 0 on the package and on the installed, the 48x48
+  whole on each draft, the resize suite whole twice, the drains rc 0 on both drafts and on the
+  installed's module — h263 excepted, which never reaches `v4l2m2m` on this SoC ("Could not find a
+  valid device" on every package and both modules) and is off the drain list.
+- The failure cases on the shim, stop draft: the probe's whole play counted 102 capture REQBUFS.
+  Case 2, refused from the last one, ended by itself, 400 of 404, the error on stderr. Case 1,
+  refused from the 98th, hung, 818,476 refused REQBUFS in its kept log with QBUF stuck at 401: the
+  loop is `0030`'s own branch — get_packet's EAGAIN with CAPTURE off, a start that gets ENOMEM, and
+  the return without a packet consumed leaves fftools asking again for ever. The fix folds
+  `s->failed = 1` into `0030` in both trees, so the stream ends at the input's end. With it
+  (`pkg8h`) case 1 ended by itself, 384 of 404, and case 2, 400 of 404, both with the error on
+  stderr; changes3 20 of 20 and HEVC 5 of 5 whole on the stop draft, the switch clip 10 of 10 and
+  the resize suite on the last-picture draft.
+- On the installed module (`7cf368db`), as the patches go out before the drafts: `video.py`'s
+  decode, conceal, drain, lockstep, starve, ahead, announced, switch and resize, the package against
+  the released `+tvb3`: 156 cases, the same verdicts, no rate worse. `resize` breaks on both, as the
+  module stops at the first change: 8 of 404 pictures, 8 of them wrong before, none now. FFmpeg 9
+  with the same patches builds and plays changes3 whole.
+- VP9's lost picture, three plays under a log of each ioctl: 38 lost, none of them ever handed out,
+  and no buffer marked LAST in any change. By the code `codec_vp9_threaded_isr` sends the size
+  change's event, then shows the held picture, and never sends a LAST, where `codec_hevc` flushes
+  its pictures first and ends with an empty LAST. FFmpeg takes the event whenever no picture is
+  ready, and its STREAMOFF drops the one still held.
+- Wrong turns: the race's first reading looked for the two QBUFs of one index at the plays' ends,
+  where the error comes earlier and the play goes on; the driver's own debug lines were missing from
+  the prediction run, the dyndbg setting lost on every play's reload; and the bar's first run proved
+  nothing, the package unpacked from its main deb alone, so every play ran the installed FFmpeg —
+  the wrapper's version line cannot tell them apart, and the guard now checks the libavcodec the
+  play opens against the deb's. The segfault's first reading said a held buffer was unmapped and its
+  VA reused; the pointer arithmetic disproved it — the source pointers are consistent with a live
+  640x368 buffer read with a 960x540 configuration. The 960 stamp was first read as the next
+  segment's, in mid-play: it is the demuxer probe's, at the start. And G_FMT was first read as
+  carrying the visible size; the debug lines say it carries the coded one, the visible arriving with
+  the compose. VP9's missing pictures were called scattered in the 12-27 table; the full lists
+  correct it — every missing pts is ≡ 3 mod 4, the last picture of a segment, the one before the
+  change, on both drafts and on every package. And the failure-case hang was first put at
+  `v4l2_m2m_dec.c`'s `:297` skip, whose fail label drops the packet; the refused REQBUFS are
+  `0030`'s branch, which returns the error without a packet consumed.

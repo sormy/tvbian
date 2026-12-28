@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 25 Dec 2026 08:30:00 -0500
+Subject: [PATCH] avcodec/v4l2_context: keep the visible size at a resolution
+ change
+
+The CAPTURE format has the coded size: a stream that changes to 960x540 came
+out as 960x544, with four lines of padding in the picture. Ask the driver for
+the compose rectangle, which is the visible picture by the stateful decoder
+interface, and keep the coded size if it has none.
+
+Only for a change: an unchanged event's compose can be a decoder's working
+format, not the picture — 48x48 MJPEG came out at 256x144.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ libavcodec/v4l2_context.c | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
+index 91ec61e..4d775eb 100644
+--- a/libavcodec/v4l2_context.c
++++ b/libavcodec/v4l2_context.c
+@@ -183,6 +183,21 @@ static int v4l2_start_decode(V4L2Context *ctx)
+     return 0;
+ }
+ 
++/* the picture inside the CAPTURE buffer, whose format has the coded size; the driver may keep none */
++static void v4l2_take_visible_size(V4L2Context *ctx)
++{
++    struct v4l2_selection sel = {
++        .type   = V4L2_BUF_TYPE_VIDEO_CAPTURE,
++        .target = V4L2_SEL_TGT_COMPOSE,
++    };
++
++    if (ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_G_SELECTION, &sel) || !sel.r.width || !sel.r.height)
++        return;
++
++    ctx->width  = sel.r.width;
++    ctx->height = sel.r.height;
++}
++
+ /**
+  * handle resolution change event and end of stream event
+  * returns 1 if reinit was successful, negative if it failed
+@@ -220,6 +235,7 @@ static int v4l2_handle_event(V4L2Context *ctx)
+         s->capture.height = v4l2_get_height(&cap_fmt);
+         s->capture.width = v4l2_get_width(&cap_fmt);
+         s->capture.sample_aspect_ratio = v4l2_get_sar(&s->capture);
++        v4l2_take_visible_size(&s->capture);
+     } else {
+         v4l2_start_decode(ctx);
+         return 0;

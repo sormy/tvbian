@@ -49,9 +49,11 @@ Each run uses a private directory under the box's `/var/tmp` and removes it on e
 
 All from the host, in the repo checkout. The clips, 3 frames each, come from the host's FFmpeg, and
 the JPEG samplings it cannot write from libjpeg's `cjpeg` (`libjpeg-turbo`), which has the software
-encoders the boxes' builds lack; `build/validate/video/clips/manifest.json` records its version,
-each clip's hash and its software decode's per-frame checksums: the reference a hardware decode must
-match, checked again with the box's own software decoder before a mismatch counts.
+encoders the boxes' builds lack; the video call's stream is the exception, 101 segments of 4 frames
+each, made on the host too because a box's static FFmpeg has no libx264.
+`build/validate/video/clips/manifest.json` records its version, each clip's hash and its software
+decode's per-frame checksums: the reference a hardware decode must match, checked again with the
+box's own software decoder before a mismatch counts.
 
 ```sh
 python3 tools/validate/video.py clips
@@ -67,7 +69,7 @@ python3 tools/validate/video.py compare <before>.json <after>.json
 engine's hwaccel stopping the run. `vaapi` runs the same matrix through the box's `tvb-va-driver`,
 `--suite decode,encode`: the package installed, and `vainfo` among its clients. `--only` takes a
 regex over `<codec>-<size>`, `--suite` any of
-`decode,scale,conceal,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,announced,switch`:
+`decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,resize,beside,fields,readback,hdr,range`:
 `input` codes the test picture from each source layout FFmpeg hands a V4L2 encoder, against that
 picture through the same layout; `profile` encodes H.264 as Constrained Baseline, Main and High,
 each read back in the profile asked, a lower one a decoder of it plays not offered; `rate` asks an
@@ -88,7 +90,9 @@ decoder makes: VP9 leaves three CAPTURE buffers empty. `announced` sets CAPTURE 
 decoder's size event, as our VA driver does; `-refilled` streams it before a buffer is queued and
 sends more only once a picture came out, as Chromium. `switch` decodes an H.264 stream whose SPS
 turns MBAFF mid-way: each picture the software decoder's, or the stream refused at the switch, none
-damaged. `--skip` takes a regex over `<suite>:<codec>-<size>` for the cases known to hang a box its
+damaged. `resize` decodes the video call's stream, a key picture at each of 100 changes of size and
+one more to 1080: every picture the software decoder's, at the size the stream shows, not the coded
+one. `--skip` takes a regex over `<suite>:<codec>-<size>` for the cases known to hang a box its
 watchdog does not reset: recorded as skipped, never run, so the pass finishes.
 
 `report` gives the largest passing size per codec, its frame rate, the largest that runs at 24 fps,

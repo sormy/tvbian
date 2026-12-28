@@ -12,22 +12,64 @@ resolution change.
 The reinit now releases the capture queue at once. A buffer the user still
 holds keeps its mapping and a reference to its buffer array, and is unmapped
 when the user frees it; REQBUFS(0) leaves its memory to the mapping.
----
- libavcodec/v4l2_buffers.c | 43 ++++++++++++++++++++++++++++-----------
- libavcodec/v4l2_buffers.h |  8 ++++++++
- libavcodec/v4l2_context.c | 43 ++++++++++-----------------------------
- libavcodec/v4l2_m2m.c     | 13 +-----------
- libavcodec/v4l2_m2m.h     |  4 ----
- 5 files changed, 51 insertions(+), 60 deletions(-)
 
+A lock the context carries makes the free and the release one step: without
+it, a QBUF from a freeing frame can land on the queue the reinit is replacing,
+and the array can be freed under a free that has yet to read it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ libavcodec/v4l2_buffers.c | 66 +++++++++++++++++++++++++++++++++++---------
+ libavcodec/v4l2_buffers.h |  8 ++++++
+ libavcodec/v4l2_context.c | 49 +++++++++++-----------------------
+ libavcodec/v4l2_context.h |  4 +++
+ libavcodec/v4l2_m2m.c     | 17 ++++--------
+ libavcodec/v4l2_m2m.h     |  4 ---
+ 6 files changed, 83 insertions(+), 65 deletions(-)
+
+diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
+index 97ccbe9..c7ceed1 100644
 --- a/libavcodec/v4l2_buffers.c
 +++ b/libavcodec/v4l2_buffers.c
-@@ -314,21 +314,41 @@ static void v4l2_free_buffer(void *opaqu
+@@ -312,23 +312,58 @@ static void v4l2_free_buffer(void *opaque, uint8_t *unused)
+ {
+     V4L2Buffer* avbuf = opaque;
      V4L2m2mContext *s = buf_to_m2mctx(avbuf);
++    const V4L2m2mContext *context_ref;
++    const V4L2Buffer *array_ref;
++    int last;
++
++    /* one step against a reinit's release: the drop, the reading and the queueing run
++     * under the lock, or a QBUF lands on the queue that is being replaced */
++    ff_mutex_lock(&avbuf->context->lock);
++    last = atomic_fetch_sub(&avbuf->context_refcount, 1) == 1;
++    if (last) {
++        /* cleared before the queueing: a re-hand-off takes its own refs */
++        context_ref = avbuf->context_ref;
++        array_ref = avbuf->array_ref;
++        avbuf->context_ref = NULL;
++        avbuf->array_ref = NULL;
++
++        if (array_ref != avbuf->context->buffers)
++            /* a reinit replaced the array: this buffer's memory was orphaned */
++            ff_v4l2_buffer_unmap(avbuf);
++        else if (s->draining && V4L2_TYPE_IS_OUTPUT(avbuf->context->type)) {
++            /* no need to queue more buffers to the driver */
++            avbuf->status = V4L2BUF_AVAILABLE;
++        }
++        else if (avbuf->context->streamon)
++            ff_v4l2_buffer_enqueue(avbuf);
++    }
++    ff_mutex_unlock(&avbuf->context->lock);
  
-     if (atomic_fetch_sub(&avbuf->context_refcount, 1) == 1) {
+-    if (atomic_fetch_sub(&avbuf->context_refcount, 1) == 1) {
 -        atomic_fetch_sub_explicit(&s->refcount, 1, memory_order_acq_rel);
-+        const V4L2Buffer *retired = avbuf->retired;
++    if (last) {
++        av_refstruct_unref(&context_ref);
++        /* last, as it may free avbuf itself */
++        av_refstruct_unref(&array_ref);
++    }
++}
  
 -        if (s->reinit) {
 -            if (!atomic_load(&s->refcount))
@@ -39,25 +81,12 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
 -            }
 -            else if (avbuf->context->streamon)
 -                ff_v4l2_buffer_enqueue(avbuf);
-+        if (retired)
-+            ff_v4l2_buffer_unmap(avbuf);
-+        else if (s->draining && V4L2_TYPE_IS_OUTPUT(avbuf->context->type)) {
-+            /* no need to queue more buffers to the driver */
-+            avbuf->status = V4L2BUF_AVAILABLE;
-         }
-+        else if (avbuf->context->streamon)
-+            ff_v4l2_buffer_enqueue(avbuf);
- 
-         av_refstruct_unref(&avbuf->context_ref);
-+        /* last, as it may free avbuf itself */
-+        av_refstruct_unref(&retired);
-+    }
-+}
-+
+-        }
 +void ff_v4l2_buffer_unmap(V4L2Buffer *avbuf)
 +{
 +    V4L2Context *ctx = avbuf->context;
-+
+ 
+-        av_refstruct_unref(&avbuf->context_ref);
 +    for (int i = 0; i < avbuf->num_planes; i++) {
 +        struct V4L2Plane_info *p = &avbuf->plane_info[i];
 +        int fd = avbuf->drm_frame.objects[i].fd;
@@ -75,7 +104,14 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
      }
  }
  
-@@ -377,7 +397,6 @@ static int v4l2_buf_increase_ref(V4L2Buf
+@@ -372,12 +407,13 @@ static int v4l2_buf_increase_ref(V4L2Buffer *in)
+         atomic_fetch_add(&in->context_refcount, 1);
+     else {
+         in->context_ref = av_refstruct_ref(s->self_ref);
++        /* the user's frame keeps the buffer's array alive across a reinit */
++        in->array_ref = av_refstruct_ref_c(in->context->buffers);
+ 
+         in->context_refcount = 1;
      }
  
      in->status = V4L2BUF_RET_USER;
@@ -83,26 +119,29 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
  
      return 0;
  }
+diff --git a/libavcodec/v4l2_buffers.h b/libavcodec/v4l2_buffers.h
+index b83f221..44c56fb 100644
 --- a/libavcodec/v4l2_buffers.h
 +++ b/libavcodec/v4l2_buffers.h
-@@ -70,9 +70,17 @@ typedef struct V4L2Buffer {
+@@ -70,8 +70,16 @@ typedef struct V4L2Buffer {
      int flags;
      enum V4L2Buffer_status status;
  
-+    /* RefStruct reference to the buffer array a reinit replaced while a user held this buffer */
-+    const struct V4L2Buffer *retired;
++    /* Reference to the array this buffer's struct lives in, taken when a user takes it */
++    const struct V4L2Buffer *array_ref;
 +
  } V4L2Buffer;
  
- /**
++/**
 + * Closes the exported DRM objects of a V4L2Buffer and unmaps its planes
 + */
 +void ff_v4l2_buffer_unmap(V4L2Buffer *avbuf);
 +
-+/**
+ /**
   * Extracts the data from a V4L2Buffer to an AVFrame
   *
-  * @param[in] frame The AVFRame to push the information to
+diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
+index 59cd085..7a0f11f 100644
 --- a/libavcodec/v4l2_context.c
 +++ b/libavcodec/v4l2_context.c
 @@ -28,6 +28,7 @@
@@ -113,7 +152,7 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
  #include "libavutil/time.h"
  #include "libavcodec/avcodec.h"
  #include "decode.h"
-@@ -213,8 +214,6 @@ static int v4l2_handle_event(V4L2Context
+@@ -213,8 +214,6 @@ static int v4l2_handle_event(V4L2Context *ctx)
          return 0;
      }
  
@@ -122,26 +161,29 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
      if (s->avctx)
          ret = ff_set_dimensions(s->avctx, s->capture.width, s->capture.height);
      if (ret < 0)
-@@ -451,36 +450,16 @@ static int v4l2_release_buffers(V4L2Cont
+@@ -451,36 +450,17 @@ static int v4l2_release_buffers(V4L2Context* ctx)
          .type = ctx->type,
          .count = 0, /* 0 -> unmap all buffers from the driver */
      };
 -    int ret, i, j;
-+    int ret;
- 
+-
 -    for (i = 0; i < ctx->num_buffers; i++) {
-+    /* a buffer a user holds is unmapped when freed; REQBUFS(0) orphans its memory */
-+    for (int i = 0; i < ctx->num_buffers; i++) {
-         V4L2Buffer *buffer = &ctx->buffers[i];
+-        V4L2Buffer *buffer = &ctx->buffers[i];
++    int ret;
  
 -        for (j = 0; j < buffer->num_planes; j++) {
 -            struct V4L2Plane_info *p = &buffer->plane_info[j];
--
++    ff_mutex_lock(&ctx->lock);
+ 
 -            if (V4L2_TYPE_IS_OUTPUT(ctx->type)) {
 -                /* output buffers are not EXPORTED */
 -                goto unmap;
 -            }
--
++    /* a buffer a user holds is left to its free, which unmaps it once it sees the
++     * array replaced; REQBUFS(0) orphans its memory meanwhile */
++    for (int i = 0; i < ctx->num_buffers; i++) {
++        V4L2Buffer *buffer = &ctx->buffers[i];
+ 
 -            if (ctx_to_m2mctx(ctx)->output_drm) {
 -                /* use the DRM frame to close */
 -                if (buffer->drm_frame.objects[j].fd >= 0) {
@@ -159,23 +201,33 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
 -                    av_log(logger(ctx), AV_LOG_ERROR, "%s unmap plane (%s))\n",
 -                        ctx->name, av_err2str(AVERROR(errno)));
 -        }
-+        if (atomic_load(&buffer->context_refcount))
-+            buffer->retired = av_refstruct_ref_c(ctx->buffers);
-+        else
++        if (!atomic_load(&buffer->context_refcount))
 +            ff_v4l2_buffer_unmap(buffer);
      }
  
      ret = ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_REQBUFS, &req);
-@@ -751,7 +730,7 @@ void ff_v4l2_context_release(V4L2Context
+@@ -496,6 +476,11 @@ unmap:
+                     "  2. drmIoctl(.., DRM_IOCTL_GEM_CLOSE,... )\n");
+     }
+ 
++    /* under the lock: a free in progress finds its buffer's array replaced */
++    av_refstruct_unref(&ctx->buffers);
++
++    ff_mutex_unlock(&ctx->lock);
++
+     return ret;
+ }
+ 
+@@ -750,8 +735,6 @@ void ff_v4l2_context_release(V4L2Context* ctx)
+     ret = v4l2_release_buffers(ctx);
      if (ret)
          av_log(logger(ctx), AV_LOG_WARNING, "V4L2 failed to unmap the %s buffers\n", ctx->name);
- 
+-
 -    av_freep(&ctx->buffers);
-+    av_refstruct_unref(&ctx->buffers);
  }
  
  int ff_v4l2_context_init(V4L2Context* ctx)
-@@ -780,7 +759,7 @@ int ff_v4l2_context_init(V4L2Context* ct
+@@ -780,7 +763,7 @@ int ff_v4l2_context_init(V4L2Context* ctx)
      }
  
      ctx->num_buffers = req.count;
@@ -184,18 +236,41 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
      if (!ctx->buffers) {
          av_log(logger(ctx), AV_LOG_ERROR, "%s malloc enomem\n", ctx->name);
          return AVERROR(ENOMEM);
-@@ -808,7 +787,7 @@ int ff_v4l2_context_init(V4L2Context* ct
+@@ -808,7 +791,5 @@ int ff_v4l2_context_init(V4L2Context* ctx)
  error:
      v4l2_release_buffers(ctx);
  
 -    av_freep(&ctx->buffers);
-+    av_refstruct_unref(&ctx->buffers);
- 
+-
      return ret;
  }
+diff --git a/libavcodec/v4l2_context.h b/libavcodec/v4l2_context.h
+index 858d0ec..8cb829c 100644
+--- a/libavcodec/v4l2_context.h
++++ b/libavcodec/v4l2_context.h
+@@ -30,6 +30,7 @@
+ #include "libavutil/pixfmt.h"
+ #include "libavutil/frame.h"
+ #include "libavutil/rational.h"
++#include "libavutil/thread.h"
+ #include "codec_id.h"
+ #include "packet.h"
+ #include "v4l2_buffers.h"
+@@ -95,6 +96,9 @@ typedef struct V4L2Context {
+ 
+     AVBufferRef *frames_ref;
+ 
++    /* guards the buffer state a frame's free reads against a reinit's release */
++    AVMutex lock;
++
+ } V4L2Context;
+ 
+ /**
+diff --git a/libavcodec/v4l2_m2m.c b/libavcodec/v4l2_m2m.c
+index 1033470..359c83a 100644
 --- a/libavcodec/v4l2_m2m.c
 +++ b/libavcodec/v4l2_m2m.c
-@@ -71,8 +71,6 @@ static int v4l2_prepare_contexts(V4L2m2m
+@@ -71,8 +71,6 @@ static int v4l2_prepare_contexts(V4L2m2mContext *s, int probe)
      s->capture.done = s->output.done = 0;
      s->capture.name = "capture";
      s->output.name = "output";
@@ -204,7 +279,7 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
  
      memset(&cap, 0, sizeof(cap));
      ret = ioctl(s->fd, VIDIOC_QUERYCAP, &cap);
-@@ -255,14 +253,7 @@ int ff_v4l2_m2m_codec_reinit(V4L2m2mCont
+@@ -255,14 +253,7 @@ int ff_v4l2_m2m_codec_reinit(V4L2m2mContext *s)
      if (ret)
          av_log(log_ctx, AV_LOG_ERROR, "capture VIDIOC_STREAMOFF\n");
  
@@ -220,7 +295,7 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
      ff_v4l2_context_release(&s->capture);
  
      if (s->capture_max_width || s->capture_max_height)
-@@ -284,7 +275,6 @@ int ff_v4l2_m2m_codec_reinit(V4L2m2mCont
+@@ -284,7 +275,6 @@ int ff_v4l2_m2m_codec_reinit(V4L2m2mContext *s)
  
      /* 5. complete reinit */
      s->draining = 0;
@@ -228,14 +303,27 @@ when the user frees it; REQBUFS(0) leaves its memory to the mapping.
  
      return 0;
  }
-@@ -294,7 +284,6 @@ static void v4l2_m2m_destroy_context(AVR
+@@ -294,7 +284,8 @@ static void v4l2_m2m_destroy_context(AVRefStructOpaque unused, void *context)
      V4L2m2mContext *s = context;
  
      ff_v4l2_context_release(&s->capture);
 -    sem_destroy(&s->refsync);
++    ff_mutex_destroy(&s->capture.lock);
++    ff_mutex_destroy(&s->output.lock);
  
      if (s->fd >= 0)
          close(s->fd);
+@@ -372,6 +363,8 @@ int ff_v4l2_m2m_create_context(V4L2m2mPriv *priv, V4L2m2mContext **s)
+                                 &v4l2_m2m_destroy_context);
+     if (!*s)
+         return AVERROR(ENOMEM);
++    ff_mutex_init(&(*s)->capture.lock, NULL);
++    ff_mutex_init(&(*s)->output.lock, NULL);
+ 
+     /* assign the context */
+     priv->context = *s;
+diff --git a/libavcodec/v4l2_m2m.h b/libavcodec/v4l2_m2m.h
+index 32f8c49..031bffc 100644
 --- a/libavcodec/v4l2_m2m.h
 +++ b/libavcodec/v4l2_m2m.h
 @@ -24,7 +24,6 @@

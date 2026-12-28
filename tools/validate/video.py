@@ -861,6 +861,44 @@ def make_jpeg(source, flags, path):
     return rc
 
 
+def make_resize_clip(path):
+    """RESIZE_SIZES each RESIZE_FRAMES of the test picture, in order, one file: the video call's
+    stream. The host makes it; a box's static FFmpeg has no libx264."""
+    path.unlink(missing_ok=True)
+    tmp = path.with_suffix(".part")
+    parts: dict[tuple[int, int], Path] = {}
+    rc = 0
+    for size in dict.fromkeys(RESIZE_SIZES):
+        width, height = size
+        part = tmp.with_name(f"{tmp.name}.{width}x{height}")
+        rc = sh(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                f"testsrc2=size={width}x{height}:rate=30",
+                "-frames:v",
+                str(RESIZE_FRAMES),
+                *RESIZE_ENC,
+                str(part),
+            ]
+        )[0]
+        if rc:
+            break
+        parts[size] = part
+    if not rc:
+        with open(path, "wb") as whole:
+            for size in RESIZE_SIZES:
+                whole.write(parts[size].read_bytes())
+    for part in parts.values():
+        part.unlink(missing_ok=True)
+    return rc
+
+
 def cmd_clips(args):
     """The corpus: each clip encoded by the host's FFmpeg, and its frames as software decodes them.
     A clip is kept while what made it (size, frames, encoder) is the same, and its reference
@@ -900,6 +938,26 @@ def cmd_clips(args):
                 manifest["clips"][path.name] = known
                 continue
             manifest["clips"][path.name] = {
+                "recipe": recipe,
+                "sha256": digest,
+                "framemd5": reference_md5(path),
+            }
+    # the video call's stream: every size's pictures in order, one clip
+    name = "resize-h264.h264"
+    recipe = f"{len(RESIZE_SIZES)} sizes x {RESIZE_FRAMES} frames " + " ".join(RESIZE_ENC)
+    path = CORPUS / name
+    known = before.get(name, {})
+    if known.get("recipe") != recipe or not path.exists():
+        rc = make_resize_clip(path)
+        if rc or not path.exists() or not path.stat().st_size:
+            path.unlink(missing_ok=True)
+            print(f"{name}: the host's encoder refuses it", file=sys.stderr)
+    if path.exists():
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if known.get("sha256") == digest and known.get("recipe") == recipe:
+            manifest["clips"][name] = known
+        else:
+            manifest["clips"][name] = {
                 "recipe": recipe,
                 "sha256": digest,
                 "framemd5": reference_md5(path),
@@ -1642,6 +1700,13 @@ SWITCH_HALVES = (
     ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "interlaced=1", "-f", "h264"],
 )
 
+# a video call's stream: a key picture at each change of size. Heights a codec pads to whole
+# macroblocks among them, 100 changes, and one more to 1080
+RESIZE_CYCLE = ((640, 360), (960, 540), (1280, 720), (960, 540))
+RESIZE_SIZES = RESIZE_CYCLE * 25 + ((1920, 1080),)
+RESIZE_ENC = ["-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p", "-f", "h264"]
+RESIZE_FRAMES = 4  # at each size
+
 # two streams at once, each held open in turn and the others decoded beside it: a codec may leave a
 # shared engine in a state of its own
 BESIDE_CODECS = {
@@ -1914,6 +1979,30 @@ def switch_case(ff, engine):
         "damaged": len([h for h in hw if h not in sw]),
         "kernel": kernel[:3],
         "verdict": switch_verdict(hw, sw, kernel),
+    }
+
+
+def resize_case(ff, engine):
+    """A stream that changes its size at each key picture: every picture as the software
+    decoder's, at the size the stream shows, not the coded one."""
+    opts = ENGINES[engine]["decode"]("h264")
+    if opts is None:
+        return {"verdict": "unoffered"}
+    clip = Path(f"{BOX_DIR}/resize-h264.h264")
+    if not clip.exists():
+        return {"verdict": "no clip"}
+    before = dmesg_lines()
+    hw = frame_hashes(ff, opts, str(clip), download=ENGINES[engine].get("download", ""))
+    sw = frame_hashes(ff, [], str(clip))
+    kernel = kernel_errors(before)
+    wrong = sum(a != b for a, b in zip(hw, sw))
+    whole = len(hw) == len(sw) == len(RESIZE_SIZES) * RESIZE_FRAMES
+    return {
+        "pictures": len(hw),
+        "source": len(sw),
+        "wrong": wrong,
+        "kernel": kernel[:3],
+        "verdict": "pass" if whole and not (wrong or kernel) else "broken",
     }
 
 
@@ -2828,6 +2917,9 @@ def cmd_box(args):
     if "switch" in args.suite:
         start("switch", "h264")("1080")
         emit(dict(switch_case(ff, args.engine), suite="switch", codec="h264", size="1080"))
+    if "resize" in args.suite:
+        start("resize", "h264")("1080")
+        emit(dict(resize_case(ff, args.engine), suite="resize", codec="h264", size="1080"))
     if "beside" in args.suite:
         start("beside", "all")("1080")
         for size, codec, rec in beside_cases(ff, args.engine):
@@ -3149,7 +3241,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,beside,fields,readback,hdr,range"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,resize,beside,fields,readback,hdr,range"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(
