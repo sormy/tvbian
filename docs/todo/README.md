@@ -96,8 +96,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 - [ ] **The desktop stack goes out**: the browser, the desktop, mpv, Mesa's last two patches, the VA
       driver and Sunshine, held by `Held:` lines until the owner has tested them end to end, by
       hand, and says so. What they stand on is out in the release of 2026-12-28: the kernels, FFmpeg
-      and libdrm. mpv went out with them and is held since: the released `+tvb1` stays in the repo.
-      A package's commit is the last that changed it:
+      and libdrm. mpv went out with them by mistake and was taken back out of the `apt` release the
+      same day; a box that upgraded in between keeps `+tvb1`. A package's commit is the last that
+      changed it:
 
   | Package          | Commit     | Ran on                     |
   | ---------------- | ---------- | -------------------------- |
@@ -447,11 +448,11 @@ again from `main`.
 | VA suite, driver `c74c77da`, pass and fail | 124, 1                           | 124, 1                                     | open      | open             |
 | Boot by U-Boot                             | ✅                               | ✅                                         | ✅        | ✅ by the marker |
 
-- The release of 2026-12-28 holds the kernels, trees, FFmpeg, libdrm and mpv, under the released
-  Mesa and Debian's labwc: 4K60 films in H.264, HEVC and VP9 right on the HK1, the H313 and the M20.
-  From the published repo the H313 upgraded, 38 packages, booted 6.18.71 by U-Boot and decoded
-  H.264, HEVC, VP9 and MPEG-2 at 1080p right (2026-12-28); a dry run on the M2 Plus removes nothing.
-  No RK35xx box and not the M20 has been upgraded yet.
+- The release of 2026-12-28 holds the kernels, trees, FFmpeg and libdrm, under the released Mesa and
+  Debian's labwc: 4K60 films in H.264, HEVC and VP9 right on the HK1, the H313 and the M20. From the
+  published repo the H313 upgraded, 38 packages, booted 6.18.71 by U-Boot and decoded H.264, HEVC,
+  VP9 and MPEG-2 at 1080p right (2026-12-28); a dry run on the M2 Plus removes nothing. No RK35xx
+  box and not the M20 has been upgraded yet.
 - The failures of `browser.py` and `desktop.py` were read one by one: the tests' own faults, or
   filed. 64 of the H313's were there before, 20 are 10-bit cases run for the first time. The 3518D's
   one in `desktop.py` is `swayidle`, stopped by the test's own set-up. In the VA suite the one
