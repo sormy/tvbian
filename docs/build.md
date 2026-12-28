@@ -124,6 +124,23 @@ before pushing a package change, and CI's early one; `TVB_RELEASE_PACKAGES=0` le
 `assemble`. A package build skips our own code's tests; `TVB_RELEASE_TEST=1` runs those of what it
 rebuilt.
 
+### A patch release
+
+A fix goes out to `apt upgrade` between the weekly releases, without images: the packages named, and
+any changed one of ours they build with. Nothing else that moved ships, and nothing expires. Once
+the fix is pushed:
+
+```sh
+gh workflow run release.yml -f packages="packages/media/ffmpeg packages/display/libdrm"   # host
+```
+
+The names are `packages/` folders, a kernel's too, or `boards/` ones; a held one is refused. The run
+waits for one in progress, the push's own included. On a host, `./build.sh plan <folder>...`, then
+`./build.sh assemble --key <private-key-file>` and `./build.sh publish`. The next full release takes
+the same packages as published, and its images carry them.
+
+### What ships
+
 `Held: <reason>` in a recipe keeps it out of releases, the reason in the plan. Local builds are
 unaffected; remove the line to release it.
 
@@ -168,6 +185,7 @@ arm64, GitHub's hosted runners, free for a public repo.
 | ------------------------- | --------------------- | --------- |
 | `schedule`, Mondays 03:17 | everything that moved | yes       |
 | `workflow_dispatch`       | the same              | yes       |
+| the same, with `packages` | those named           | apt only  |
 | a push to a build input   | the same              | no        |
 | a pull request            | at the PR's pins      | no        |
 

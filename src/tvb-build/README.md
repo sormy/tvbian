@@ -12,8 +12,9 @@ python3 -m tvb_build test [<packages/group/name>…]
 python3 -m tvb_build debs <packages/group/name> <version>
 ```
 
-- `plan`: a line a recipe, `package <dir> <version> new|published`, or `held: <why>`, in build
-  order: each recipe after those making a package its `Build-Depends` names; a kernel's
+- `plan [<dir>...]`: a line a recipe, or one for each named and each of ours it builds with,
+  `package <dir> <version> new|published`, or `held: <why>`, in build order: each recipe after those
+  making a package its `Build-Depends` names; a kernel's
   `kernel <dir> <version> new|published <commit>`, the commit its build takes. A published recipe's
   debs are fetched into `debs`.
 - `build`: every recipe in build order, or the one named. It installs `Build-Depends`, the debs in

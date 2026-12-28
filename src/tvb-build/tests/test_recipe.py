@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 from unittest import mock
 
 from tests.repo_fixture import RECIPE, RepoTestCase
@@ -193,6 +194,28 @@ class BuildOrder(RepoTestCase):
     def test_a_held_recipe_s_packages_are_debian_s(self) -> None:
         self.write("packages/media/lib/recipe", RECIPE + "Held: untested\n")
         self.assertEqual(recipe.released(recipe.every(self.root)), {"app"})
+
+    def with_builders(self, folder: str) -> list[str]:
+        recipes = recipe.every(self.root)
+        return [r.relative for r in recipe.with_builders(recipes, [Path(folder)])]
+
+    def test_a_folder_brings_what_it_builds_with(self) -> None:
+        for folder, names in [
+            ("packages/media/lib", ["packages/media/lib"]),
+            ("packages/desktop/app", ["packages/media/lib", "packages/desktop/app"]),
+        ]:
+            with self.subTest(folder=folder):
+                self.assertEqual(self.with_builders(folder), names)
+
+    def test_a_folder_brings_no_held_builder(self) -> None:
+        self.write("packages/media/lib/recipe", RECIPE + "Held: untested\n")
+        self.assertEqual(self.with_builders("packages/desktop/app"), ["packages/desktop/app"])
+
+    def test_a_folder_no_release_ships_is_refused(self) -> None:
+        self.write("packages/media/lib/recipe", RECIPE + "Held: untested\n")
+        for folder in ("packages/media/lib", "packages/media/none"):
+            with self.subTest(folder=folder), self.assertRaises(recipe.RecipeError):
+                self.with_builders(folder)
 
     def test_a_cycle_is_refused(self) -> None:
         self.write(

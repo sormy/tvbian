@@ -5,6 +5,12 @@ on:
     - cron: "17 3 * * 1" # Mondays, off the hour: a busy hour delays or drops a schedule
   workflow_dispatch:
     inputs:
+      packages:
+        description:
+          "Patch release: publish only these to apt, no images, e.g. packages/media/ffmpeg; empty
+          for a full release"
+        type: string
+        default: ""
       clean:
         description: "No ccache: a clean-room build"
         type: boolean
@@ -86,8 +92,11 @@ jobs:
         run: command -v podman || { sudo apt-get update && sudo apt-get install -y podman; }
       - id: plan
         name: Plan
+        env:
+          PACKAGES: ${{ inputs.packages }}
         run: |
-          sudo -E env "PATH=$PATH" ./build.sh plan
+          read -ra packages <<<"$PACKAGES"
+          sudo -E env "PATH=$PATH" ./build.sh plan "${packages[@]}"
           echo "kernels=$(awk '$1 == "kernel" && $4 == "new" { print $2 }' build/out/release/plan | jq -Rsc 'split("\n")[:-1]')" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:

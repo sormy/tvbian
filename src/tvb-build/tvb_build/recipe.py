@@ -494,6 +494,28 @@ def build_order(recipes: list[Recipe]) -> list[Recipe]:
     return ordered
 
 
+def with_builders(recipes: list[Recipe], folders: list[Path]) -> list[Recipe]:
+    """The recipes in folders, each one a release ships, and every one of ours they build with."""
+    by_folder = {r.relative: r for r in recipes}
+    made = makers([r for r in recipes if not r.held])
+    chosen: set[str] = set()
+    for folder in folders:
+        r = by_folder.get(str(folder))
+        if r is None:
+            raise RecipeError(f"{folder}: no recipe")
+        if r.held:
+            raise RecipeError(f"{folder}: held: {r.held}")
+        if r.kind == MODULE:
+            raise RecipeError(f"{folder}: ships with its kernels: name them")
+        chosen.add(r.relative)
+    waiting = list(chosen)
+    while waiting:
+        needs = {made[n] for n in by_folder[waiting.pop()].build_depends if n in made} - chosen
+        chosen |= needs
+        waiting += needs
+    return [r for r in recipes if r.relative in chosen]
+
+
 def every(repo: Path) -> list[Recipe]:
     """Every recipe, in build order."""
     paths = sorted(repo.glob(f"packages/*/*/{RECIPE}"))

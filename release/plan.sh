@@ -1,14 +1,25 @@
 #!/bin/bash
 # Decide each package group's version against the published apt index, inside the build container.
-#   plan.sh -> /out/release/plan: "<step> <argument> <version> new|published", one group a line;
-#   a kernel's line ends with the commit its build takes
+#   plan.sh [<dir>...] -> /out/release/plan: "<step> <argument> <version> new|published", one group
+#   a line; a kernel's line ends with the commit its build takes
+# Given packages/ or boards/ folders, a patch release: those groups alone, listed in
+# /out/release/patch, which leaves the images out and expires nothing.
 # A group whose X-Tvb-Inputs matches a published deb is not rebuilt: its debs are fetched instead.
 set -euo pipefail
 cd /repo
 APT=${TVB_APT_URL:-https://github.com/sormy/tvbian/releases/download/apt}
 REL=/out/release
 mkdir -p "$REL" /out/debs
-rm -f "$REL/plan"
+rm -f "$REL/plan" "$REL/patch"
+packages=() boards=()
+for dir in "$@"; do
+  dir=${dir%/}
+  case $dir in
+    boards/*) [ -f "$dir/board.conf" ] || { echo "✗ $dir: no board" >&2; exit 1; }; boards+=("$dir") ;;
+    *) packages+=("$dir") ;;
+  esac
+  echo "$dir" >>"$REL/patch"
+done
 # published <file>: the repo's own copy; none only when nothing is published. Read as empty after a
 # failed fetch, the index would expire everything this run did not build, and publish.sh delete it.
 published() {
@@ -65,11 +76,15 @@ plan() {
   echo "$1 $2 $((${next:-0} + 1)) new" >>"$REL/plan"
 }
 
-for c in boards/*/board.conf; do
-  b=$(basename "$(dirname "$c")")
+[ $# -gt 0 ] || boards=(boards/*)
+for dir in ${boards[@]+"${boards[@]}"}; do
+  c=$dir/board.conf b=$(basename "$dir")
   k=$(sed -n 's/^BOARD_KERNEL=//p' "$c")
   [ -n "$k" ] && [ -f "packages/kernel/$k/recipe" ] || continue
   plan board "$b" "tvb-$b" "$(bash release/inputs.sh board "$b")"
 done
-TVB_BUILD_APT_URL=$APT PYTHONPATH=src/tvb-build python3 -m tvb_build plan >>"$REL/plan"
+if [ $# = 0 ] || [ ${#packages[@]} -gt 0 ]; then
+  TVB_BUILD_APT_URL=$APT PYTHONPATH=src/tvb-build python3 -m tvb_build plan \
+    ${packages[@]+"${packages[@]}"} >>"$REL/plan"
+fi
 cat "$REL/plan"

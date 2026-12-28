@@ -38,12 +38,13 @@ def settings(current: Config) -> Settings:
     )
 
 
-def plan_all(repo: Path, current: Config) -> None:
+def plan_all(repo: Path, folders: list[Path], current: Config) -> None:
+    """A line a recipe; given folders, theirs and those of the recipes of ours they build with."""
     published = plan.parse_index(current.index.read_text())
     recipes = recipe.every(repo)
     keys = plan.keys(recipes, settings(current))
     current.debs.mkdir(parents=True, exist_ok=True)
-    for r in recipes:
+    for r in recipe.with_builders(recipes, folders) if folders else recipes:
         if r.kind == recipe.MODULE:
             continue
         if r.held:
@@ -126,7 +127,10 @@ def deb_names(repo: Path, folder: Path, version: str, current: Config) -> list[s
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(prog="tvb-build", epilog=f"settings: {config.FILE}")
     commands = top.add_subparsers(dest="command", required=True)
-    commands.add_parser("plan", help="a release plan line a recipe; published debs fetched")
+    planning = commands.add_parser(
+        "plan", help="a release plan line a recipe; published debs fetched"
+    )
+    planning.add_argument("folders", nargs="*", type=Path, help="these alone, for a patch release")
     building = commands.add_parser("build", help="a recipe's debs, or every one's")
     building.add_argument("folder", nargs="?", type=Path)
     building.add_argument("version", nargs="?", help="<upstream>-<revision> if none")
@@ -145,7 +149,7 @@ def main(argv: list[str]) -> int:
     try:
         current = config.load(repo, os.environ)
         if args.command == "plan":
-            plan_all(repo, current)
+            plan_all(repo, args.folders, current)
         elif args.command == "debs":
             for name in deb_names(repo, args.folder, args.version, current):
                 print(current.debs / name)

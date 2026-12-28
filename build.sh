@@ -13,7 +13,9 @@
 #          ./build.sh image unified           one image for every RK3528 box, its tree by U-Boot
 #          ./build.sh images                  every board's image
 #          ./build.sh repo [--key <file>]     build/out/debs/ as a signed flat apt repo
-#          ./build.sh plan                    each group's version against the published repo
+#          ./build.sh plan [<dir>...]         each group's version against the published repo; given
+#                                             packages/ or boards/ folders, a patch release: those
+#                                             alone, no images
 #          ./build.sh assemble [--key <file>] build what the plan calls new, images, repo
 #          ./build.sh packages                the plan's new packages alone, then the guard
 #          ./build.sh release [--key <file>]  plan, then assemble: what CI runs, in one go
@@ -291,7 +293,7 @@ case "$1" in
     building=$(work_holders "$WORK*")
     [ -z "$building" ] || { echo "a plan empties $OUT/debs: wait for" $building >&2; exit 1; }
     rm -rf "$OUT/debs" "$OUT/images" "$OUT/release"
-    run bash release/plan.sh ;;
+    run bash release/plan.sh "${@:2}" ;;
   packages)
     require_plan
     build_new package
@@ -307,9 +309,11 @@ case "$1" in
       build_new kernel board
       [ "${TVB_RELEASE_PACKAGES:-1}" = 0 ] || build_new package
       guard
-      for b in $(boards); do run bash image/build.sh "$b"; done
-      # the notes are a published release's, and only a run that publishes signs
-      [ ! -f "$OUT/signing.key" ] || run bash release/notes.sh
+      if [ ! -f "$OUT/release/patch" ]; then
+        for b in $(boards); do run bash image/build.sh "$b"; done
+        # the notes are a published release's, and only a run that publishes signs
+        [ ! -f "$OUT/signing.key" ] || run bash release/notes.sh
+      fi
     fi
     run bash release/repo.sh ;;
 esac

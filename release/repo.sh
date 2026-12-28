@@ -27,8 +27,9 @@ if ls ./*.deb >/dev/null 2>&1; then
   # the published index and this run's debs, less what has expired: publish.sh deletes those debs
   apt-ftparchive packages . >"$REL/Packages.new"
   apt-ftparchive contents . >"$REL/Contents.new"
-  # expiry only when publishing, and only a run that publishes signs
-  keep=(); [ -f /out/signing.key ] || keep=(--keep-all)
+  # expiry only when publishing, and only a run that publishes signs; never by a patch release,
+  # whose plan does not say what the rest still ships
+  keep=(); [ -f /out/signing.key ] && [ ! -f "$REL/patch" ] || keep=(--keep-all)
   python3 /repo/release/expire.py "${keep[@]}" "$REL" /out/debs .
 else
   # nothing new: the published index as it is, and nothing expires without a release
