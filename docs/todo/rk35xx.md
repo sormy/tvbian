@@ -271,6 +271,10 @@ medium, low.
   M2 Plus; a 1080p one 12 and 8. Timed by `DRM_IOCTL_MODE_CREATE_DUMB` and `DESTROY_DUMB` on
   `rockchip-drm`, eight each, idle, 6.1.172, 2026-12-28. Why is not known; next, `perf` on that
   loop. Until then a client allocates its buffers once and keeps them.
+- **The 3518D's GPU cannot fill a 4K screen at 60 Hz**: only to clear and write out a 3840x2160
+  linear `ARGB8888` picture takes the Mali-450 19.5 ms of a refresh's 16.7, at 800 MHz, DDR at 666
+  (6.1.172, 2026-12-28, a client's own timing, not repeated by us). So a 4K60 picture has to stay on
+  its planes.
 - **A damaged MPEG-2 stream through VA leaves the kernel quiet on 6.1**: `va.damage.mpeg2` fails on
   `rk_vcodec: mpp_process_task_default:589: alloc_task failed.` on the 3518D's released 6.1.172 and
   on the M2 Plus's 6.1 and 6.12 debug builds (2026-12-17), where the M2 Plus passed it on
