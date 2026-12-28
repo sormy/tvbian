@@ -159,7 +159,7 @@ Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 
 Repaired by `c74c77da` (2026-12-25): the size changes, MPEG-2 and `vc1-ap` pass 12 of 12 on the
 M20's 6.18.71, and the package's whole suite on the 3518D and the M2 Plus. The suite on the M20 and
-the H313 is in the next release's list (`README.md`).
+the H313 is on the desktop stack's item (`README.md`).
 
 **Probes** on the M20's final 6.18.71, by `build/tmp/desktop/m20/step-iso.sh`, the drivers as files,
 nothing installed:
