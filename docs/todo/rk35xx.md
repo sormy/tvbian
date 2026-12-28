@@ -114,23 +114,21 @@ medium, low.
       space (`desktop.md`). The DMC held DDR at its top, 786 MHz, through every play: `trans_stat`
       4,931 s there, 0 transitions (`dmc_ondemand`, 2026-12-23), so the kernel has no margin left to
       give. Next: the glow's cost cut, then the same window.
-- [ ] **The GPU keeps 800 MHz's speed after its clock has moved**: on the M2 Plus, 6.1, the core on
-      SCMI, a fragment-heavy 1080p draw takes 28.9 ms fresh from boot and 40.0 ms at the same 800
-      MHz once devfreq has set any lower rate, pinned back or not, devfreq and `scmi_clk_gpu`
-      reading 800 MHz throughout (2026-12-15, cool). 700 and 600 MHz are honoured (41.7, 45.5 ms).
-      The 3518's 700-and-800 table held 36.4 ms through 94 suspends. The factory GPU table names
-      `rockchip,pvtm-pvtpll` but no `rockchip,pvtpll-avg-offset`, so the vendor's
-      `rockchip_pvtpll_calibrate_opp` does not run for the GPU either. The 3518D, whose 700 and 800
-      MHz share 900 mV, does not slow: 36.2 ms fresh at 800, 39.9 at 700, 36.1 back at 800
-      (2026-12-16). The M2 Plus's 600 MHz and below run at 875 mV. Not the voltage: on the M2 Plus
-      `vdd_gpu` reads 851 mV at 800 MHz fresh (29.5 ms) and again after 600 MHz (825 mV, 45.5 ms)
-      back at 800 (40.0 ms), the speed-bin table well under its nominal 900 mV. Nor the CRU's mux:
-      `CLKSEL_CON(76)` reads 0xc1, `aclk_gpu` on the PVTPLL, at 800 MHz fresh and after the round
-      trip alike (0x81, the 300 MHz root, at idle). After the first rate change every PVTPLL rate
-      falls about a quarter short: 700 MHz draws 41.7 ms where the fresh 800's 29.0 predicts 33. The
-      PVTPLL's tuning is SCMI firmware's, with no node in the factory tree. Next, 👤: a GPU
-      benchmark on the M2 Plus's own Android, before and after a rate change, to see whether stock
-      falls short the same way; our boxes carry no Mali userspace of the vendor's.
+- [ ] **The GPU draws at 800 MHz as fast as it once did**: on the M2 Plus, 6.1, the core on SCMI, a
+      fragment-heavy 1080p draw reads 39.6–40.1 ms at 800 MHz on every warm boot and test tree tried
+      on 2026-12-27; December's 28.9 fresh from boot (2026-12-15) has returned on none. Ruled out by
+      measurement: voltage — the 851 mV bin and the plain 950 draw alike, 40.0 and 39.7; the PVTM
+      bin, bin 8 both ways; temperature, 47–52 °C against December's cool 48; and a lower rate asked
+      in the boot — a tree whose only ask was 498→800 through the OPP path, voltage first, still
+      drew 39.6–39.8, so a lower rate within the boot is not what costs the speed. Ruled out
+      earlier: the CRU's mux (`CLKSEL_CON(76)` 0xc1, `aclk_gpu` on the PVTPLL, fresh and after
+      alike); `calibrate_opp`, which never runs for want of `pvtpll-avg-offset`; the 3518's
+      700-and-800 table held 36.4 ms through 94 suspends, and the 3518D, sharing 900 mV at 700 and
+      800, does not slow (36.2 fresh, 39.9 at 700, 36.1 back, 2026-12-16). Not known: whether 28.9
+      is reachable at all. Next, 👤: one cold start, the plug out for a minute; before it, lima
+      blacklisted in the menu entry for that one boot, so the first ask is watched as on 2026-12-27;
+      then the 800-only tree by kexec, five draws. 28.9: firmware state that outlives a warm reboot.
+      40: December's stack is the difference, and its tree is tried next.
 - [ ] **A stream's black as black in Moonlight**: the RK3528's writeback converts to limited range
       only, so Sunshine `0004` labels the stream limited, and Moonlight's Vulkan renderer, showing
       every stream as full range, shows black grey. No `WB_CTRL` bit chooses the range: on the M2
@@ -347,6 +345,12 @@ medium, low.
   VOP's IOMMU was left unserved; what came first here was not caught.
 - Mainline 7.3.10's `vop2_scale_factor()` computes 8207 at exactly 8x down as the vendor's does, by
   reading; whether the RK3528 on 7.3 shows one line repeated there is not yet seen.
+- **An oops in the DMA teardown during a reboot on the M2 Plus**: Xwayland at 884.5 s and labwc at
+  885.1 s, the same fault — a paging request at `0003201faa1e03e9`, `dma_release_from_dev_coherent`
+  from `dma_free_attrs` — during the reboot sequence, on the local build 6.1.172-0+local
+  (2026-12-27; pstore `dmesg-ramoops-0/1`). In that boot lima had been unbound and bound by hand —
+  as a user never does — and sat on minor 2, two DRM devices preceding it; a desktop session was up.
+  The box rebooted fine. Seen once, in teardown.
 
 ## Appendix: the encoder after a job it cannot finish
 

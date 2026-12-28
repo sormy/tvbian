@@ -1276,3 +1276,105 @@ bind mounts.
   `LABWC_PID`, by which its settings ask for AFBC. So they test the parameter sets, not a seek in
   AFBC; `desktop.py`'s `seek-at-layout-change` does, but in HEVC.
 - 2256x1504: all 30 H.264 cases and the call pass, `desktop.py` 82 pass, none failed.
+
+## 2026-12-27 — the GPU's 800 MHz, short from the first draw
+
+- The todo item reproduced on 6.1.172-tvb-rk35xx — today's build, 6.1.172-0+local, dated by its deb
+  and dpkg's log, not by the kernel's timestamp, which carries the source commit's — with the Dec 25
+  board.dtb, soc-thermal 48.3–49.5 °C throughout, gpuprobe.py on card1, five draws each: clamped to
+  700, 41.76–41.82 ms — the item's 41.7 — and back at 800, 40.02–40.10 — its 40.0.
+- The fresh baseline did not come back: from a warm reboot, the first draws read 40.02–40.50 at 800.
+  trans_stat shows one transition, 300→800 from the first draw — and that is itself a rate change:
+  the boot rate 300, then up, the item's trigger shape. What differs from December may be only that
+  the first draw then ran before devfreq had ever lowered the clock. A GPU domain power-cycle (lima
+  unbind/bind, pd_gpu off and on) does not clear it: 40.04–40.11.
+- Voltage is out: the OPP bins at 800 run 950 mV (default) to 850 (L8), at 700 900 to 825; today's
+  PVTM — 1033 at the boot probe, 947 after the cycle, both bin 8 — puts every rate at L8, and
+  vdd_gpu measures 851 mV at 800, the same the item read fresh on Dec 15. Same bin, same volts,
+  different times. The PVTM sample itself moved by 86 within one bin; if a cold boot restores 28.9,
+  that shift is worth a second look, since BL31's PLL tuning is PVT-fed and its measurement timing
+  is not the kernel's.
+- The rate path, down and up alike — one request each way: devfreq sets only while the GPU is
+  runtime-in-use (our patch's guard); scmi_clk_set_rate sends one SCMI CLOCK_RATE_SET carrying the
+  rate; the probe-time measurement (SCMI to pvtm-freq, regulator to pvtm-volt, 1.1 ms, one read at
+  GRF 0x10018, restore) picks the volt bin; calibrate_opp is skipped, the factory table carries no
+  pvtpll-avg-offset. The vendor's clk-pvtpll.c and rockchip_opp_select.c carry nothing for the
+  RK3528: the PVTPLL is BL31's. The kernel asks it for the rate and nothing else — the suspicion is
+  what BL31 delivers, not yet shown.
+- The probe before any patch, on both warm entries — kexec and a plain reboot, lima blacklisted at
+  boot, the clk trace on, min_freq held at 800 for the draws: 40 from the first draw on both, the
+  item's fresh 28.9 on no boot today. Kexec: the clock inherited 300, the PVTM pair 800 then 300 at
+  probe (@183.250, @183.252), the performance governor never triggering an update (every draw 98.6
+  ms at 300) until ondemand with min_freq held at 800 raised it (@367.098); the first true-800 draws
+  40.03–40.09, 700's 41.77–41.85, back at 800's 40.00–40.09. Plain reboot: the boot clock 498
+  deviceless — what firmware leaves, where kexec inherits the last kernel's 300 — the bind's three
+  asks 300→800→300 (@252.238–252.243: the node's dts assigns 300 MHz at bind, then the probe
+  measures at 800 and restores; the inherited 300 made the first a no-op in the kexec run), a
+  further 800 at @255.705 from kworker, the draws 39.92–40.08, then 41.75–41.80 at 700 and
+  40.03–40.10 back; pvtm=1040 and volt-sel=8 as Dec 15, temps 47.2–50.1 °C against its 48 — the
+  temperature is not what changed. What asked what first is only partly named: the probe's own log
+  lines run at 257.19–257.20, after the asks and after the kworker's 800.
+- Both runs asked lower rates before the first 800 draw — devfreq starting from 498 or the inherited
+  300, then the probe's restore — so neither is the 800-alone run the item's cause needs: what is
+  measured is 40.0 from the first draw after lower asks, on both warm entries. What December
+  differed in is history: its 28.9 was the first kexec into a tree with the GPU's core on SCMI, and
+  no kernel of that power-on had asked SCMI for any GPU rate before it (2026-12-15, "the GPU's core
+  on SCMI"); the tree before had the core on ACLK_GPU_MALI. A suspicion, not a shown cause. Next
+  probe, without hands: a test tree whose GPU OPP table holds the 800 MHz entry only, so neither
+  devfreq's start nor the probe's restore can ask less; plain reboot blacklisted, kexec into it,
+  lima loaded by hand, the trace watched for 800 and nothing lower. 28.9 would say a lower rate
+  asked through SCMI is what costs the speed; 40 would say the state is older than this boot.
+- By-hand notes: a cooling-state write did not move cur_freq until a draw raced it; the min/max
+  clamp did. The rebind moved the GPU node from card1 to card2; a boot puts it back.
+- The 800-alone run, built as the coordinator specified with one adaptation the criterion forced:
+  the gpu node's `assigned-clock-rates` (300 MHz in the tree) asks 300 at bind, so the test tree
+  sets that one property to 800 as well — with it, no lower ask has a source. Flagged before the run
+  and consented by silence, and the cut's wrong turn to remember: raising the clock at bind before
+  voltage had any say is what the coordinator read as the hang's path, theirs as well; the second
+  cut leaves PVTM's same-rate ask as the other candidate. The tree from the box's own decompiled
+  tree: the table holds opp-800000000 only, the dtc round-trip a fixed point, the diff against
+  board.dts exactly the two changes. Plain reboot verified (498 deviceless, no ask), menu restored,
+  kexec'd in with the trial word: the test kernel live — single OPP, assigned 800 read from
+  /proc/device-tree, clock 498, 0 asks.
+- `modprobe lima` at kernel ~60 s: the bind never completed; the box hard-reset at ~130 s with no
+  console record — a hang into the watchdog, not the guard (the route was up, its 300 s never
+  reached, no guard message anywhere). No last line came out of the kernel and its cause is unknown;
+  the trace and the journal tail died with the reset. What the run adds: the direct 498→800 retune
+  and PVTM's same-rate 800 ask are paths no earlier run took — every run went 498→300 at bind, then
+  300→800 at the probe. Either could be where BL31 wedges; the bind path with one OPP entry is the
+  other candidate. Netconsole before the load is the next probe: the last line before silence names
+  the stage.
+- pstore after the reset held an oops from an earlier kernel today — not the test kernel: in that
+  boot lima had been unbound and bound by hand, as a user never does, the manual load at 309 s
+  leaving it on minor 2 with a desktop session up. Xwayland at 884.5 s and labwc at 885.1 s, the
+  same fault — a paging request at `0003201faa1e03e9`, `dma_release_from_dev_coherent` from
+  `dma_free_attrs` — during the reboot sequence, on the local build 6.1.172-0+local. The box
+  rebooted fine; seen once; on the rk35xx page as a finding. `console-ramoops-0` of the same reading
+  holds four lines — pstore archival at 11.4 s, "watchdog did not stop" at 58.2 s, the Wi-Fi chip's
+  power reset at 58.96–59.17 s — reset artefacts only, no bind-stage line in them; whose boot they
+  belong to the content cannot say, the kexec transition and a ~58 s death fitting alike.
+- The second cut, keeping the normal order: the gpu node's assigned-clocks and assigned-clock-rates
+  deleted, the table's pvtm properties deleted so the plain 950 mV applies, the table at 800 alone.
+  Built and verified the same way. The run with the captures: journalctl flushed and synced, dmesg
+  -n 8, netconsole up and seen on the host before the load; tp_printk is not in this kernel's trace
+  options at all, so the asks came through the trace buffer and a cp-plus-sync snapshot loop
+  instead. Plain reboot verified as before; kexec in; the test kernel live — single OPP, no
+  assigned, clock 498, 0 asks.
+- The bind at test time +82 s: one ask, and nothing lower in the whole boot — 82.660756 clk_set_rate
+  scmi_clk_gpu 800000000, complete 124 µs later; the log's mod rate = 498000000, the core still at
+  the firmware's 498 with no assigned. vdd_gpu measured 948650 µV — the entry's plain 950, nothing
+  above. The draws at cur_freq 800000000, temps 51.4–52.0 °C: 39.79, 39.70, 39.76, 39.61, 39.66 ms.
+  The 40 branch, not the 28.9, with no lower rate ever asked before the first draw: the sacrificed
+  speed was in the state before this boot's one ask. The 0.3 ms under the usual 40.0–40.1 fits the
+  voltage — those runs drew at 851 mV's bin, this one at 948–950.
+- Two facts the run leaves, and one narrowing. kexec continues the printk clock — the test kernel's
+  "Booting Linux" is stamped 163.311569, where the plain reboot left off — while trace timestamps
+  start fresh, so the ask at 82.660756 and the bind log at 245.88 are one instant two ways. The
+  first cut's hang keeps its unnamed cause, narrowed: this cut kept the single-OPP bind path and did
+  not hang, so what is left of the two differences is the assigned-clock raising 498→800 at bind
+  before voltage has any say, and PVTM's same-rate path. And the hard reset lost unsynced page-cache
+  writes — the probe script scp'd in the first test kernel's era was gone at the rerun; /var/tmp is
+  eMMC-persistent, and the gpu800 trees survived because clean-boot eras had synced them.
+  Re-uploaded with sync.
+- The box is back on the default kernel, verified: five OPPs, no trial or blacklist words, board-id
+  h96max-m2-plus. The cold start is a 👤 step on the todo page.
