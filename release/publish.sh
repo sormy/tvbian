@@ -66,7 +66,7 @@ publish_apt() {
 # nothing new: the apt repo stays as it is, and nothing expires without a release
 if grep -qs ' new$' "$OUT/release/plan"; then publish_apt; else echo "✓ nothing new for apt"; fi
 
-images=$(find "$OUT/images" -name '*.img.xz' 2>/dev/null)
+images=$(find "$OUT" -path "$OUT/images/*.img.xz")
 [ -n "$images" ] || { echo "✓ apt published; no images to release"; exit 0; }
 day=$(basename "$(echo "$images" | head -1)" | sed -E 's/.*-([0-9]{4}-[0-9]{2}-[0-9]{2})\.img\.xz$/\1/')
 tag=$day n=1
