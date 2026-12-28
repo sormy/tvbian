@@ -8,6 +8,18 @@ Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 
 ## Issues
 
+### High
+
+- [ ] **No damaged picture around a size change on MPP**: `video.py --engine vaapi --suite resize`,
+      101 sizes of 4 H.264 pictures, on the M2 Plus: all 404 come out at their size, some with other
+      content, in 14 of 14 plays (6.1.172, 2026-12-28; FFmpeg of 2026-12-25; the installed driver of
+      `c74c77da`, 8 plays, and a build of 2026-12-27, 6). Most are the last picture before a change,
+      a few the one or two ahead of it. Each row of such a picture is wrong, and it is no other
+      picture of its size among the first 48. Without VA, by `h264_rkmpp`, 4 of 4 plays are right,
+      so is Cedrus on the H313. The cause is not known. Next: whether the content is the next size's
+      picture in the same memory, by reading it at that size's stride, then which of the driver's
+      copies or releases let it be written.
+
 ### Medium
 
 - [ ] **Chromium shows a picture only once it is in its memory**: Chromium hands a frame on once
