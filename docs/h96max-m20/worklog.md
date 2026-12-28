@@ -4597,3 +4597,53 @@ visit34.log).
   published FFmpeg and with the new. Decoded a second: H.264 29 to 34, HEVC 65 to 72, VP9 82 and 83.
 - mpv through `v4l2m2m-copy` on a 4K screen as before, colours right. `dmabuf-wayland` shows nothing
   without the VA driver, old set or new.
+
+## 2026-12-27 — size changes on 6.18.71: a driver draft for the stop, and one for the lost picture
+
+- Under test, all uncommitted. **The stop draft**: the firmware waits at a size change until CAPTURE
+  is set up again. **The last-picture draft**, on top: every old picture is handed out before the
+  event, then an empty LAST, and only when an event went out. FFmpeg `0083` (the visible size) and
+  `0084` (a drain past a size change). FFmpeg is the installed 7.1.6 unless named.
+- H.264, one change, 40 plays each, 90 pictures:
+
+  | Module      | Whole | One picture lost | Stopped at the change |
+  | ----------- | ----- | ---------------- | --------------------- |
+  | installed   | 37    | 2                | 1, 31 pictures lost   |
+  | stop draft  | 32    | 8                | 0                     |
+  | both drafts | 40    | 0                | 0                     |
+
+  With the visit before, a picture is lost in 19 of 80 plays by the stop draft, 9 of 80 without it.
+  One play before these 40, on both drafts, ended after 2 s without a picture: its files were
+  overwritten, its cause is not known, and 16 of 17 plays after it were whole.
+
+- Why a picture is lost, by the code: FFmpeg takes ready pictures before it handles the event, but
+  the driver sent the event with the last picture still held. FFmpeg set its queue up anew, and
+  STREAMOFF threw the picture away.
+- 100 changes, 404 pictures, 20 plays each:
+
+  | Clip  | Module      | FFmpeg        | Pictures out                                 |
+  | ----- | ----------- | ------------- | -------------------------------------------- |
+  | H.264 | stop draft  | `0083`+`0084` | 388 in 19, one ended by a buffer setup error |
+  | H.264 | both drafts | installed     | 388 in 15, 5 with the same setup error       |
+  | HEVC  | installed   | installed     | 392 in all                                   |
+  | HEVC  | stop draft  | installed     | 392 in all                                   |
+  | VP9   | installed   | installed     | 351 to 383, the missing scattered            |
+  | VP9   | stop draft  | installed     | 354 to 371, the missing scattered            |
+
+  H.264's 16 and HEVC's 12 are the clip's last ones; `0084` does not bring H.264's back. The setup
+  error is EINVAL on a CAPTURE buffer (1, 2 or 3) with no kernel line, four of the five times with
+  exit code 0. Whether it is as frequent without the last-picture draft is not measured.
+
+- `0083`: 388 of 388 pictures wrong without it, none with it. With both FFmpeg patches the MJPEG
+  48x48 case has no picture of the right size any more; the installed FFmpeg passes it.
+- 128x96, 160x120, 128x96, 30 pictures each, 5 plays: the installed module ends after the first 30,
+  both drafts hand out all 90, the first picture still unlike software's.
+- An event left unanswered, then close: 50 of 50 close at once on all three modules. The event did
+  not come within 5 s in 13 rounds on the installed module, 3 on the stop draft, 1 on both.
+- A raw client that seeks through a size change: 0 of 40 rounds right in each codec, alike on all
+  three modules. `codec_hevc_release` warned of a buffer handed back twice in 20 of 20 of HEVC's
+  even rounds, and in 3 of 40 FFmpeg plays of the HEVC clip, 2 of them on the installed module.
+- The VA suite's H.264 part on the stop draft: nine cases, 30 of 30 pictures each.
+- Wrong turns: 79 of the first 80 plays never ran, FFmpeg without `-y` refusing to overwrite the
+  first one's output, which was then compared 80 times. An exit code of 0 hid failed plays until
+  each line on stderr counted as a failure.

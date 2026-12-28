@@ -61,13 +61,15 @@ medium, low.
 - [ ] **meson-vdec's HEVC hands no input buffer back twice**: a client that leaves with a size
       change unanswered and stops the input queue first gets a kernel warning each time,
       `videobuf2-core.c:1233` from `codec_hevc_release()`; the decoder plays on. 4 of 4 such rounds
-      without `0129`, 48 of 48 with it (the M20, 6.18.71, 2026-12-25). By the code the input queue's
-      stop hands the current packet back, and `hevc->input_vbuf` keeps pointing to it. Read, not
-      seen: a client that frees its buffers between the two stops lets the driver read a freed one,
-      and Chromium's `Reset()`, on a seek, stops and frees the input queue first; one that restarts
-      only the input queue there, as a seek does, may get the old packet decoded from a buffer it
-      has filled anew. Next: `0130`, written and built, never run, by the appendix, "The next
-      decoder patches".
+      without `0129`, 48 of 48 with it (the M20, 6.18.71, 2026-12-25); a seek client that restarts
+      the input queue and sets CAPTURE up again reproduced it in every even round, 20 of 20, on the
+      released module and on the drafts alike, and FFmpeg in 3 of 40 plays of a clip that changes
+      size (2026-12-27). By the code the input queue's stop hands the current packet back, and
+      `hevc->input_vbuf` keeps pointing to it. Read, not seen: a client that frees its buffers
+      between the two stops lets the driver read a freed one, and Chromium's `Reset()`, on a seek,
+      stops and frees the input queue first; one that restarts only the input queue there, as a seek
+      does, may get the old packet decoded from a buffer it has filled anew. Next: `0130`, written
+      and built, never run, by the appendix, "The next decoder patches".
 - [ ] **VP9 decodes beside another codec's stream**: with an HEVC or H.264 session held open, VP9 by
       V4L2 gives no picture; beside a held VP9 one H.264 and 10-bit HEVC give none, 8-bit HEVC is
       right; HEVC and H.264 beside each other are right (the M20, `video.py`'s `beside`, the same on
@@ -364,6 +366,10 @@ medium, low.
       playing and the kernel silent. A repeat on the same build passed 1,166 s without it. Closed by
       three 1800 s runs on `618e` that keep their rate: seen once in two runs, three clean ones
       leave one chance in eight it was missed.
+- [ ] **H.264 sizes under 256x144 that change stop after the first size**: 128x96, 160x120, 128x96,
+      30 pictures each, hand out 30 of 90 in 5 of 5 plays on the M20 (6.18.71, 2026-12-27). A draft
+      that sends the empty LAST only with a size-change event hands out all 90, the first picture
+      still unlike software's. Next: that picture compared without the test's crop.
 
 ## Features
 
@@ -375,6 +381,22 @@ medium, low.
       then 64x2, 64x4, 64x16: on the host, `build/tmp/m20-wb/m20-wb10.sh` (git-ignored, with the
       test kernel beside it), one kexec boot, about 10 min, the M20 asked of the session sharing it
       first; never a power cycle, as its outlet feeds another box.
+- [ ] **Every layer of the GXL's display as a plane** (owner's call, 2026-12-27): the chip has two
+      graphics layers and two video layers, and the M20 offers one of each, `meson_primary_plane`
+      and `meson_overlay_plane` (6.18.71). The vendor's `osd_fb.c` gives GXL `osd_count` 2, and its
+      `video.c` drives VD2 for 3D and Dolby Vision, without scaling there. In this order, on a test
+      kernel, then how many layers memory feeds at 4K60, each count measured:
+
+      1. **OSD2 as the cursor.** Without a cursor plane the desktop draws the pointer into its own
+         picture, so each move is a redraw, over a video too. The cost on the M20 is not measured:
+         the pointer moved over a film and over a page, before and after.
+      2. **OSD2 as an ARGB plane** above OSD1, with per-pixel alpha and a position, both at
+         3840x2160 60 Hz: an interface scrolls by moving a layer in a buffer taller than the screen
+         (linear ARGB8888, 3840x4096 at most, which the driver takes today). Mainline 7.4 has
+         `meson_osd2_plane` for G12A alone, whose blender differs.
+      3. **VD2, a second NV12 plane**: a picture in a picture. Its scaler, its place in the blend and
+         whether it reads compressed pictures are to be read in the vendor's `video_hw.c`.
+
 - [ ] **`meson-codecs` as a stateless decoder** (owner's call, 2026-12-19): the same engines behind
       V4L2's request API, as Allwinner's and Rockchip's mainline decoders, so FFmpeg's `v4l2request`
       and the VA driver drive Amlogic as every other chip; every codec it decodes today kept,
@@ -447,8 +469,6 @@ medium, low.
       and each position was refused with `EINVAL` in test commits (6.18.70, 2026-12-25). Next: what
       `meson_plane.c` asks of the plane's state, then a smaller buffer at an offset on a test
       kernel.
-- [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
-      has one usable; mainline `meson` drives OSD1 only.
 - [ ] **GE2D, the 2D blit and scaling engine**, through V4L2 mem2mem: mainline's `meson-ge2d` drives
       the AXG's only. The GXL's is the same block: the vendor's 4.9 `ge2d_io.h` reaches
       `GE2D_GEN_CTRL0` (0x18a0) at `0xd0160000 + 0x280`, mainline at its base `+ 0x2280`, so a node
@@ -629,6 +649,10 @@ medium, low.
   3 GiB, the other 58 missing at the end. The first 726 MiB alone lost none on either. No kernel
   line names it. Next: the last pictures after a drain at 1 GiB and at 4.2, then the position the
   firmware reports for the picture at a skip.
+- **A raw client that seeks through an unanswered size change** loses the new stream's pictures or
+  gets the old stream's last one, and an input buffer may not come back: `reseek.py`, 0 of 40 rounds
+  right in each codec, the M20, 6.18.71, 2026-12-27. The players' own seeks pass, and no player is
+  known to do this.
 
 ## Appendix: H.264 encode's floor
 
