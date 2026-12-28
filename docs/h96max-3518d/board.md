@@ -33,52 +33,53 @@ below; `docs/todo/` holds the open questions.
 Everything actually exercised on this unit. ✅ verified here · 🟡 likely · ❓ never tested · ❌
 tested and broken · ➖ not on this board. Nothing is inherited from the sibling.
 
-| Area                       | State | What was done, and what it gave                                                  |
-| -------------------------- | :---: | -------------------------------------------------------------------------------- |
-| **Storage**                |       |                                                                                  |
-| eMMC boot + rootfs         |  ✅   | `/dev/mmcblk1`, 30777344 sectors, ext4 on p1; boots and runs                     |
-| eMMC throughput            |  ✅   | numbers above; at the HS 50 MHz ceiling, see caps                                |
-| microSD                    |  ➖   | no slot; `sdmmc` disabled in the tree                                            |
-| USB mass storage           |  ✅   | Lexar stick on USB-C, 35.1 MB/s — the 480 Mbps ceiling                           |
-| **Network**                |       |                                                                                  |
-| Ethernet, onboard          |  ➖   | no PHY fitted; `gmac0` disabled                                                  |
-| Ethernet, USB adapter      |  ✅   | RTL8153 (`r8152`) — works, but **USB 2.0 speed only** and see the power section  |
-| Wi-Fi 5 GHz                |  ✅   | numbers above; no sag under load, no latch                                       |
-| Wi-Fi 2.4 GHz              |  ✅   | numbers above; the box roams to it on its own                                    |
-| Wi-Fi after a warm reboot  |  ✅   | 10 of 10 without `power-off-delay-us`, first SDIO init good, 2026-12-19          |
-| Bluetooth                  |  ✅   | `hci0`, BT 5.4 over SDIO, LE scan finds 10+ devices                              |
-| **Input**                  |       |                                                                                  |
-| Remote over BLE, keys      |  ✅   | `/dev/input/bt-remote` — must be **trusted**, see quirks                         |
-| Remote over BLE, air-mouse |  ✅   | paired and working — `/dev/input/bt-remote-mouse`                                |
-| Remote over IR             |  ➖   | **no receiver fitted** — see below                                               |
-| Recovery button            |  ✅   | `adc-keys`, reports `KEY_VENDOR`; the factory's `KEY_F11` (`0x57`)               |
-| **Display and video**      |       |                                                                                  |
-| HDMI picture, 1080p        |  ✅   | correct full-screen console on a 4K LG TV at 1920x1080p60                        |
-| HDMI EDID and mode list    |  ✅   | 256 B read, LG TV, 40 modes incl. 3840x2160, 4096x2160, 2560x1440                |
-| HDMI audio                 |  ✅   | music played through `plughw:0,0`, 48 kHz S16_LE stereo — heard on the TV        |
-| HDMI-CEC                   |  ✅   | phys addr 3.0.0.0 from EDID, claimed LA 8 (Playback 2), transmitted to the TV    |
-| HDMI 4K60                  |  ✅   | native `3840x2160p60` full-screen — needs the `esmart_lb_mode` graft, see dtb.md |
-| two 4K ARGB planes, 4K60   |  ✅   | one panned: 600 flips in 600 refreshes, no extra VOP interrupts (6.1.172)        |
-| HDMI hotplug               |  ✅   | unplug/replug re-detects, same mode restored, no blank screen                    |
-| Video playback to screen   |  ✅   | 1080p H.264 and 4K HEVC on screen, hardware decode — rates in the numbers table  |
-| GPU                        |  ✅   | Mali-450 under `lima`, GLES 2.0 — `kmscube` and glmark2 both render at 4K        |
-| VPU decode / encode        |  ✅   | MPP gate passes (`rk3528a`); the whole matrix bar AVS — numbers above            |
-| AV / composite / SPDIF     |  ➖   | no jacks, no connector                                                           |
-| **Power and recovery**     |       |                                                                                  |
-| Power in, either socket    |  ✅   | the included USB-C↔USB-A cable powers it both ways round                         |
-| USB hot-plug               |  ❌   | **browns the box out and resets it** — see the power section                     |
-| Hardware watchdog          |  ✅   | `RuntimeWatchdogUSec=1min 20s`, `/dev/watchdog` present                          |
-| Serial console             |  ✅   | `ttyFIQ0` at 1500000, root shell                                                 |
-| Maskrom over USB           |  ✅   | button via the tiny USB-C hole → `Maskrom` on **our** U-Boot; `db` ok            |
-| `wl` write over maskrom    |  ✅   | 64 MiB written, read back identical, original restored and re-verified           |
-| Sleep/wake from remote     |  ❌   | fixes exist and are measured, but a later suspend can hang — see below           |
-| CPU + thermal              |  ✅   | 5 min 4-core, no throttling, 27 °C below the first trip point                    |
-| Memory                     |  ✅   | `stress-ng --vm --verify` clean                                                  |
-| MAC / `BD_ADDR`            |  ✅   | both stable across reboot; `LAN_MAC` matches the sticker                         |
-| Loaders on disk            |  ✅   | sectors 64 and 16384 md5-match the identity dir                                  |
-| File ownership             |  ✅   | `root:root` throughout; no build-host uid left                                   |
-| `apt full-upgrade`         |  ✅   | 76 pkgs incl. a kernel                                                           |
-| LEDs                       |  ✅   | green and red both confirmed by eye; dark while suspended, see suspend section   |
+| Area                       | State | What was done, and what it gave                                                       |
+| -------------------------- | :---: | ------------------------------------------------------------------------------------- |
+| **Storage**                |       |                                                                                       |
+| eMMC boot + rootfs         |  ✅   | `/dev/mmcblk1`, 30777344 sectors, ext4 on p1; boots and runs                          |
+| eMMC throughput            |  ✅   | numbers above; at the HS 50 MHz ceiling, see caps                                     |
+| microSD                    |  ➖   | no slot; `sdmmc` disabled in the tree                                                 |
+| USB mass storage           |  ✅   | Lexar stick on USB-C, 35.1 MB/s — the 480 Mbps ceiling                                |
+| **Network**                |       |                                                                                       |
+| Ethernet, onboard          |  ➖   | no PHY fitted; `gmac0` disabled                                                       |
+| Ethernet, USB adapter      |  ✅   | RTL8153 (`r8152`) — works, but **USB 2.0 speed only** and see the power section       |
+| Wi-Fi 5 GHz                |  ✅   | numbers above; no sag under load, no latch                                            |
+| Wi-Fi 2.4 GHz              |  ✅   | numbers above; the box roams to it on its own                                         |
+| Wi-Fi after a warm reboot  |  ✅   | 10 of 10 without `power-off-delay-us`, first SDIO init good, 2026-12-19               |
+| Bluetooth                  |  ✅   | `hci0`, BT 5.4 over SDIO, LE scan finds 10+ devices                                   |
+| **Input**                  |       |                                                                                       |
+| Remote over BLE, keys      |  ✅   | `/dev/input/bt-remote` — must be **trusted**, see quirks                              |
+| Remote over BLE, air-mouse |  ✅   | paired and working — `/dev/input/bt-remote-mouse`                                     |
+| Remote over IR             |  ➖   | **no receiver fitted** — see below                                                    |
+| Recovery button            |  ✅   | `adc-keys`, reports `KEY_VENDOR`; the factory's `KEY_F11` (`0x57`)                    |
+| **Display and video**      |       |                                                                                       |
+| HDMI picture, 1080p        |  ✅   | correct full-screen console on a 4K LG TV at 1920x1080p60                             |
+| HDMI EDID and mode list    |  ✅   | 256 B read, LG TV, 40 modes incl. 3840x2160, 4096x2160, 2560x1440                     |
+| HDMI audio                 |  ✅   | music played through `plughw:0,0`, 48 kHz S16_LE stereo — heard on the TV             |
+| HDMI-CEC                   |  ✅   | phys addr 3.0.0.0 from EDID, claimed LA 8 (Playback 2), transmitted to the TV         |
+| HDMI 4K60                  |  ✅   | native `3840x2160p60` full-screen — needs the `esmart_lb_mode` graft, see dtb.md      |
+| two 4K ARGB planes, 4K60   |  ✅   | nothing else running: one panned, 600 flips in 600 refreshes (6.1.172)                |
+| the same, the GPU drawing  |  🟠   | 6 to 19 % of refreshes lost, `POST_BUF_EMPTY` in 1 of 5 runs; DDR at its top, 666 MHz |
+| HDMI hotplug               |  ✅   | unplug/replug re-detects, same mode restored, no blank screen                         |
+| Video playback to screen   |  ✅   | 1080p H.264 and 4K HEVC on screen, hardware decode — rates in the numbers table       |
+| GPU                        |  ✅   | Mali-450 under `lima`, GLES 2.0 — `kmscube` and glmark2 both render at 4K             |
+| VPU decode / encode        |  ✅   | MPP gate passes (`rk3528a`); the whole matrix bar AVS — numbers above                 |
+| AV / composite / SPDIF     |  ➖   | no jacks, no connector                                                                |
+| **Power and recovery**     |       |                                                                                       |
+| Power in, either socket    |  ✅   | the included USB-C↔USB-A cable powers it both ways round                              |
+| USB hot-plug               |  ❌   | **browns the box out and resets it** — see the power section                          |
+| Hardware watchdog          |  ✅   | `RuntimeWatchdogUSec=1min 20s`, `/dev/watchdog` present                               |
+| Serial console             |  ✅   | `ttyFIQ0` at 1500000, root shell                                                      |
+| Maskrom over USB           |  ✅   | button via the tiny USB-C hole → `Maskrom` on **our** U-Boot; `db` ok                 |
+| `wl` write over maskrom    |  ✅   | 64 MiB written, read back identical, original restored and re-verified                |
+| Sleep/wake from remote     |  ❌   | fixes exist and are measured, but a later suspend can hang — see below                |
+| CPU + thermal              |  ✅   | 5 min 4-core, no throttling, 27 °C below the first trip point                         |
+| Memory                     |  ✅   | `stress-ng --vm --verify` clean                                                       |
+| MAC / `BD_ADDR`            |  ✅   | both stable across reboot; `LAN_MAC` matches the sticker                              |
+| Loaders on disk            |  ✅   | sectors 64 and 16384 md5-match the identity dir                                       |
+| File ownership             |  ✅   | `root:root` throughout; no build-host uid left                                        |
+| `apt full-upgrade`         |  ✅   | 76 pkgs incl. a kernel                                                                |
+| LEDs                       |  ✅   | green and red both confirmed by eye; dark while suspended, see suspend section        |
 
 ## Measured numbers — 2026-09-06, **heatsink fitted**, antenna fitted
 
